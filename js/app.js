@@ -1,10 +1,10 @@
-import { FeedManager, SOURCES, fetchMiniTickers, fetchBinance1s, fetchBinanceAggTrades, fetchOkxTrades, fetchCoinbaseTrades } from './feeds.js?v=3e7b64dd';
-import { ls as store } from './store.js?v=3e7b64dd';
-import { PRESET, universe, loadUniverse, loadTickers, fetchQuoteVolume, thresholdsFor, search as searchCoins, topByVolume, recents, pushRecent, favorites, toggleFav, primarySource } from './markets.js?v=3e7b64dd';
-import { Battle } from './battle.js?v=3e7b64dd';
-import { t as T, lang, setLang, onLang, applyI18n, fmtUsd, fmtShort, fmtNum, escH } from './i18n.js?v=3e7b64dd';
-import { AudioController } from './music.js?v=3e7b64dd';
-import { initChat } from './chat.js?v=3e7b64dd';
+import { FeedManager, SOURCES, fetchMiniTickers, fetchBinance1s, fetchBinanceAggTrades, fetchOkxTrades, fetchCoinbaseTrades } from './feeds.js?v=c4166a85';
+import { ls as store } from './store.js?v=c4166a85';
+import { PRESET, universe, loadUniverse, loadTickers, fetchQuoteVolume, thresholdsFor, search as searchCoins, topByVolume, recents, pushRecent, favorites, toggleFav, primarySource } from './markets.js?v=c4166a85';
+import { Battle } from './battle.js?v=c4166a85';
+import { t as T, lang, setLang, onLang, applyI18n, fmtUsd, fmtShort, fmtNum, escH } from './i18n.js?v=c4166a85';
+import { AudioController } from './music.js?v=c4166a85';
+import { initChat } from './chat.js?v=c4166a85';
 
 const $ = (id) => document.getElementById(id);
 const pad = (n) => String(n).padStart(2, '0');

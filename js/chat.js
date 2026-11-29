@@ -1,7 +1,7 @@
 // 匿名喊单评论区 + 弹幕：Supabase REST（读/写）+ Realtime WebSocket（postgres_changes INSERT），不依赖 SDK
-import { ls as store, ss as sessStore } from './store.js?v=3e7b64dd';
+import { ls as store, ss as sessStore } from './store.js?v=c4166a85';
 // 只使用公开的 publishable key；表开启 RLS，匿名只能读和发，数据库端限流（同 IP 3 秒 1 条 / 每分钟 10 条）
-import { t as T, onLang, lang as _lang } from './i18n.js?v=3e7b64dd';
+import { t as T, onLang, lang as _lang } from './i18n.js?v=c4166a85';
 
 const SB_URL = 'https://gtdvykkdvpzsnhlqlgun.supabase.co';
 const SB_KEY = 'sb_publishable_i5XDXdgwAMTA0PHFCWTeew_qDAv9-pU';
@@ -151,7 +151,7 @@ export function initChat({ getCoin, battleHost }) {
   setInterval(refreshTimes, 30000); // 相对时间自行刷新；切到后台时暂停
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshTimes(); });
   function row(c) {
-    const li = document.createElement('li'); li.className = 'cm ' + c.side + (mine.has(c.id) ? ' mine' : ''); li.dataset.id = c.id;
+    const li = document.createElement('div'); li.className = 'cm ' + c.side + (mine.has(c.id) ? ' mine' : ''); li.dataset.id = c.id;
     const top = document.createElement('div'); top.className = 'cm-top';
     const nick = document.createElement('span'); nick.className = 'cm-nick';
     const nb = document.createElement('bdi'); nb.textContent = c.nick; nick.appendChild(nb); // bdi：昵称里的 RTL 文字不会影响旁边的界面
@@ -175,7 +175,7 @@ export function initChat({ getCoin, battleHost }) {
       list.appendChild(row(c));
       if (danmaku) dm.push(c, { mine: mine.has(c.id), tag: tagFor(c) });
     }
-    while (items.size > MAX_LIST) { const k = items.keys().next().value; items.delete(k); list.querySelector(`li[data-id="${k}"]`)?.remove(); }
+    while (items.size > MAX_LIST) { const k = items.keys().next().value; items.delete(k); list.querySelector(`.cm[data-id="${k}"]`)?.remove(); }
     if (added) { renderPlaceholder(); if (stick) list.scrollTop = list.scrollHeight; }
   }
   const tagFor = (c) => (c.coin && c.coin.toUpperCase() !== (getCoin() || '').toUpperCase()) ? c.coin : '';
