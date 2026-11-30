@@ -74,7 +74,9 @@ a{color:inherit;text-decoration:none}
   -webkit-background-clip:text;background-clip:text;color:transparent;animation:shimmer 6s linear infinite}
 @keyframes shimmer{to{background-position:-200% 0}}
 .wm-cn{font-family:var(--cn-disp);font-size:17px;letter-spacing:.3em;white-space:nowrap;color:#fde68a;margin-top:3px;display:flex;align-items:center;gap:4px}
-.wm-tag{font-family:var(--disp);font-size:11px;font-weight:900;line-height:1;letter-spacing:.08em;padding:3px 6px 2px;border-radius:5px;background:#dc2626;color:#fff;flex:none;animation:blink 1.6s infinite} /* 以前 9px，手机上看不清 */
+.wm-tag{font-family:var(--disp);font-size:11px;font-weight:900;line-height:1;letter-spacing:.08em;padding:3px 6px 2px;border-radius:5px;background:#dc2626;color:#fff;flex:none;animation:livePulse 1.6s ease-in-out infinite} /* 以前 9px，手机上看不清 */
+/* 只让底色明暗呼吸，文字始终不透明：白字对比度保持 ≥4.8:1（以前整体透明度闪到 .35 时只有约 2.9:1） */
+@keyframes livePulse{50%{background:#991b1b;box-shadow:0 0 6px rgba(239,68,68,.55)}}
 .coin-tabs{justify-self:center;position:relative;display:flex;padding:4px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid var(--line)}
 .coin-tabs button{position:relative;z-index:1;display:flex;align-items:baseline;gap:8px;border:0;background:none;color:var(--mut);font:inherit;cursor:pointer;padding:8px 16px;border-radius:10px;transition:color .25s}
 .coin-tabs button.on{color:#fff}
