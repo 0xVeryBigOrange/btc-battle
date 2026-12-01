@@ -1,10 +1,10 @@
-import { FeedManager, SOURCES, fetchMiniTickers, fetchBinance1s, fetchBinanceAggTrades, fetchOkxTrades, fetchCoinbaseTrades } from './feeds.js?v=8de9429b';
-import { ls as store } from './store.js?v=8de9429b';
-import { PRESET, universe, loadUniverse, loadTickers, fetchQuoteVolume, thresholdsFor, search as searchCoins, topByVolume, recents, pushRecent, favorites, toggleFav, primarySource } from './markets.js?v=8de9429b';
-import { Battle } from './battle.js?v=8de9429b';
-import { t as T, lang, setLang, onLang, applyI18n, fmtUsd, fmtShort, fmtNum, escH } from './i18n.js?v=8de9429b';
-import { AudioController } from './music.js?v=8de9429b';
-import { initChat } from './chat.js?v=8de9429b';
+import { FeedManager, SOURCES, fetchMiniTickers, fetchBinance1s, fetchBinanceAggTrades, fetchOkxTrades, fetchCoinbaseTrades } from './feeds.js?v=b0ce13d0';
+import { ls as store } from './store.js?v=b0ce13d0';
+import { PRESET, universe, loadUniverse, loadTickers, fetchQuoteVolume, thresholdsFor, search as searchCoins, topByVolume, recents, pushRecent, favorites, toggleFav, primarySource } from './markets.js?v=b0ce13d0';
+import { Battle } from './battle.js?v=b0ce13d0';
+import { t as T, lang, setLang, onLang, applyI18n, fmtUsd, fmtShort, fmtNum, escH } from './i18n.js?v=b0ce13d0';
+import { AudioController } from './music.js?v=b0ce13d0';
+import { initChat } from './chat.js?v=b0ce13d0';
 
 const $ = (id) => document.getElementById(id);
 const pad = (n) => String(n).padStart(2, '0');
@@ -653,6 +653,8 @@ audio.apply({ music: AP.music, sfx: AP.sfx, volume: AP.vol / 100 });
 const GEST = ['pointerdown', 'touchstart', 'touchend', 'mousedown', 'keydown', 'click'];
 function onGesture() {
   if (!(AP.music || AP.sfx)) return;
+  if (navigator.userActivation && !navigator.userActivation.isActive) return; // touchstart 等不算“用户激活”，这时开音频浏览器会拒绝并报警告；等 touchend / click
+
   if (!audio.running) audio.unlock().then((ok) => { updateMusicInd(); if (ok) GEST.forEach(ev => document.removeEventListener(ev, onGesture, true)); });
   else GEST.forEach(ev => document.removeEventListener(ev, onGesture, true));
 }

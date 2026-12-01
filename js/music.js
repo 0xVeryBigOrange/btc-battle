@@ -323,7 +323,9 @@ export class AudioController {
   }
   /** 页面加载时尝试直接开播（浏览器允许自动播放时有效） */
   tryAutoStart() {
-    if (navigator.getAutoplayPolicy && navigator.getAutoplayPolicy('audiocontext') === 'disallowed') return Promise.resolve(false);
+    // 只有浏览器明确告知允许自动播放时才提前创建音频（目前仅 Firefox 支持查询）；其余情况等第一次点击 / 触摸 / 按键，
+    // 否则 Chrome 每次打开页面都会在控制台报 “The AudioContext was not allowed to start”
+    if (!(navigator.getAutoplayPolicy && navigator.getAutoplayPolicy('audiocontext') === 'allowed')) return Promise.resolve(false);
     this._ensure(); this._apply();
     return this.ctx.resume().then(() => this.running, () => false);
   }
