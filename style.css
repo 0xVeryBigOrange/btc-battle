@@ -218,7 +218,7 @@ canvas.depth{height:120px}
 @keyframes slidein{from{transform:translateX(-14px);opacity:0;filter:brightness(2.2)}to{transform:none;opacity:1}}
 
 /* ---------- 页脚作者 ---------- */
-.foot{padding:4px clamp(12px,3vw,28px) 28px}
+.foot{padding:4px clamp(12px,3vw,28px) calc(68px + env(safe-area-inset-bottom,0px))} /* 底部留出悬浮按钮（🍊项目 / 配乐指示）的位置，滚到底时免责声明不被遮住 */
 .author{display:flex;align-items:center;gap:14px;flex-wrap:wrap;animation-delay:.5s}
 .avatar{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;font-size:26px;background:radial-gradient(circle at 35% 30%,#fdba74,#ea580c);box-shadow:0 0 0 2px rgba(251,146,60,.35),0 0 24px rgba(251,146,60,.35);animation:bob 3s ease-in-out infinite}
 @keyframes bob{50%{transform:translateY(-3px) rotate(-6deg)}}
