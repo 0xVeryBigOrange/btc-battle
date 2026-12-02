@@ -1,10 +1,10 @@
-import { FeedManager, SOURCES, fetchMiniTickers, fetchBinance1s, fetchBinanceAggTrades, fetchOkxTrades, fetchCoinbaseTrades } from './feeds.js?v=b0ce13d0';
-import { ls as store } from './store.js?v=b0ce13d0';
-import { PRESET, universe, loadUniverse, loadTickers, fetchQuoteVolume, thresholdsFor, search as searchCoins, topByVolume, recents, pushRecent, favorites, toggleFav, primarySource } from './markets.js?v=b0ce13d0';
-import { Battle } from './battle.js?v=b0ce13d0';
-import { t as T, lang, setLang, onLang, applyI18n, fmtUsd, fmtShort, fmtNum, escH } from './i18n.js?v=b0ce13d0';
-import { AudioController } from './music.js?v=b0ce13d0';
-import { initChat } from './chat.js?v=b0ce13d0';
+import { FeedManager, SOURCES, fetchMiniTickers, fetchBinance1s, fetchBinanceAggTrades, fetchOkxTrades, fetchCoinbaseTrades } from './feeds.js?v=080359c9';
+import { ls as store } from './store.js?v=080359c9';
+import { PRESET, universe, loadUniverse, loadTickers, fetchQuoteVolume, thresholdsFor, search as searchCoins, topByVolume, recents, pushRecent, favorites, toggleFav, primarySource } from './markets.js?v=080359c9';
+import { Battle } from './battle.js?v=080359c9';
+import { t as T, lang, setLang, onLang, applyI18n, fmtUsd, fmtShort, fmtNum, escH } from './i18n.js?v=080359c9';
+import { AudioController } from './music.js?v=080359c9';
+import { initChat } from './chat.js?v=080359c9';
 
 const $ = (id) => document.getElementById(id);
 const pad = (n) => String(n).padStart(2, '0');
@@ -171,21 +171,30 @@ function renderTrades() {
   tradesNote();
 }
 // 开页时用 Binance 逐笔成交（aggTrades）回填最近约 30 分钟的大单，避免列表一打开是空的
+// 逐页往回翻（每页 1000 笔），每翻完一页就先把已找到的大单显示出来，不必等全部翻完
+let bfSeq = 0;
 async function backfillBig(gen, firstId, afterId) {
-  const ms = 30 * 60000, since = Date.now() - ms;
-  const raw = await fetchBinanceAggTrades(M, fm.binanceHost || 0, firstId, afterId ? 0 : since, afterId, 15, () => gen === S.bfGen);
+  const ms = 30 * 60000, since = Date.now() - ms, tag = ++bfSeq;
+  const merge = (raw, final) => {
+    const out = []; let cur = null; // 同毫秒同方向合并
+    // 未翻完时最早那一毫秒可能被页边界截断 → 先不显示，等下一页补全
+    const cutT = final || !raw.length ? -Infinity : raw[0].T;
+    for (const x of raw) {
+      if (x.T <= cutT) continue;
+      const side = x.m ? 'sell' : 'buy', usd = x.p * x.q;
+      if (cur && cur.ts === x.T && cur.side === side) { cur.qty += x.q; cur.usd += usd; cur.price = cur.usd / cur.qty; }
+      else { if (cur) out.push(cur); cur = { ts: x.T, side, price: x.p, qty: x.q, usd, bf: tag }; }
+    }
+    if (cur) out.push(cur);
+    const min = cfg().chips[0], old = out.filter(x => x.usd >= min).reverse();
+    S.big = S.big.filter(x => x.bf !== tag).concat(old).sort((a, b) => b.ts - a.ts).slice(0, 500);
+  };
+  const onPage = (raw) => { if (gen === S.bfGen) { merge(raw, false); if (S.bigLoading) renderTrades(); } };
+  const raw = await fetchBinanceAggTrades(M, fm.binanceHost || 0, firstId, afterId ? 0 : since, afterId, 15, () => gen === S.bfGen, onPage);
   if (gen !== S.bfGen) return;
   S.bigLoading = false;
-  if (!raw) { renderTrades(); return; }
-  const out = []; let cur = null; // 同毫秒同方向合并
-  for (const x of raw) {
-    const side = x.m ? 'sell' : 'buy', usd = x.p * x.q;
-    if (cur && cur.ts === x.T && cur.side === side) { cur.qty += x.q; cur.usd += usd; cur.price = cur.usd / cur.qty; }
-    else { if (cur) out.push(cur); cur = { ts: x.T, side, price: x.p, qty: x.q, usd }; }
-  }
-  if (cur) out.push(cur);
-  const min = cfg().chips[0], old = out.filter(x => x.usd >= min).reverse();
-  S.big = S.big.concat(old).sort((a, b) => b.ts - a.ts).slice(0, 500);
+  if (!raw) { S.big = S.big.filter(x => x.bf !== tag); renderTrades(); return; }
+  merge(raw, true);
   if (!afterId && raw.length) S.bigFrom = Math.min(S.bigFrom || Infinity, raw[0].T);
   renderTrades();
 }

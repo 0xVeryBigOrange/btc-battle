@@ -1,6 +1,6 @@
 // 行情数据层：Binance / OKX / Coinbase 公共 WebSocket（无需 API Key），自动故障切换
 // 输出统一事件：trade / ticker / book / status
-import { fetchJson, binFetch, binCanSpend, binBlockedFor } from './net.js?v=b0ce13d0';
+import { fetchJson, binFetch, binCanSpend, binBlockedFor } from './net.js?v=080359c9';
 
 
 export const SOURCES = {
@@ -306,7 +306,8 @@ export async function fetchBinance1s(m, hostIdx = 0, limit = 300) {
 
 // Binance 逐笔成交（aggTrades）：从 beforeId 往回翻页，直到早于 sinceMs、到达 afterId 或翻满 maxPages 页
 // 返回按 id 升序、id 在 (afterId, beforeId) 之间的成交 [{ id, p, q, T, m }]
-export async function fetchBinanceAggTrades(m, hostIdx, beforeId, sinceMs, afterId = 0, maxPages = 15, alive = () => true) {
+// onPage(已拿到的部分)：每翻完一页、还要继续翻时回调一次，便于先显示已加载的大单
+export async function fetchBinanceAggTrades(m, hostIdx, beforeId, sinceMs, afterId = 0, maxPages = 15, alive = () => true, onPage = null) {
   const host = BINANCE_HOSTS[hostIdx].rest, S = m.binance;
   let out = [], from = Math.max(afterId + 1, beforeId - 1000);
   try {
@@ -319,6 +320,7 @@ export async function fetchBinanceAggTrades(m, hostIdx, beforeId, sinceMs, after
       const rows = a.filter(x => x.a < beforeId && x.a > afterId).map(x => ({ id: x.a, p: +x.p, q: +x.q, T: x.T, m: x.m }));
       out = rows.concat(out);
       if (!a.length || from <= afterId + 1 || (sinceMs && a[0].T < sinceMs)) break;
+      if (onPage && i < maxPages - 1) onPage(out);
       beforeId = from; from = Math.max(afterId + 1, from - 1000);
     }
   } catch (e) { if (!out.length) return null; }
