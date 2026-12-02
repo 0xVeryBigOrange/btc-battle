@@ -1,5 +1,5 @@
 // 中英文切换：?lang=zh|en > localStorage > 浏览器语言（zh* → 中文，其它 → 英文）
-import { ls as store } from './store.js?v=080359c9';
+import { ls as store } from './store.js?v=d95d2a0e';
 const KEY = 'cw_lang';
 export const escH = (x) => String(x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function detect() {
@@ -47,6 +47,11 @@ const D = {
     title: (p) => `${p ? p + ' · ' : ''}Crypto War · 多空战场 | 加密货币实时多空对决`,
     titleLive: (b, p) => `${b} ${p} · Crypto War 多空战场`,
     metaDesc: 'Crypto War · 多空战场：BTC、ETH、SOL、DOGE 等 650+ 币种实时价格、挂单与吃单对决，蓝军（多）vs 红军（空）动画战场。by 大橙子 @0xVeryBigOrange',
+    ogSite: 'Crypto War · 多空战场',
+    ogTitle: 'Crypto War · 多空战场 ⚔️ 蓝军(多) vs 红军(空)',
+    ogDesc: '650+ 币种实时价格 + 挂单/吃单多空对决动画战场，大单开炮，巨鲸空袭。Live bulls vs bears battle for BTC, ETH, SOL, DOGE and 650+ coins. by 大橙子 @0xVeryBigOrange',
+    twTitle: 'Crypto War · 多空战场 ⚔️',
+    twDesc: '650+ 币种实时多空对决：蓝军(多) vs 红军(空)，大单开炮，巨鲸空袭。Live crypto bulls vs bears battle.',
     battleAria: '实时多空战场动画：蓝军代表买方（多），红军代表卖方（空）',
     flowAria: '近 2 分钟主动买卖量柱状图（每 2 秒一根，向上蓝柱为买、向下红柱为卖，折线为累计净买入）', depthAria: '盘口累计深度图：左侧蓝色为买单，右侧红色为卖单',
     h1: 'Crypto War · 多空战场：加密货币实时多空对决',
@@ -104,6 +109,11 @@ const D = {
     title: (p) => `${p ? p + ' · ' : ''}Crypto War · Bulls vs Bears | Live crypto battle`,
     titleLive: (b, p) => `${b} ${p} · Crypto War`,
     metaDesc: 'Crypto War: live price, order book and taker flow for BTC, ETH, SOL, DOGE and 650+ coins as an animated battle — Blue Army (bulls) vs Red Army (bears). by 大橙子 (Big Orange) @0xVeryBigOrange',
+    ogSite: 'Crypto War · Bulls vs Bears',
+    ogTitle: 'Crypto War · Bulls vs Bears ⚔️ Blue (Long) vs Red (Short)',
+    ogDesc: 'Live price, order book and taker-flow battle for BTC, ETH, SOL, DOGE and 650+ coins. Big trades fire cannons, whales launch airstrikes. by 大橙子 (Big Orange) @0xVeryBigOrange',
+    twTitle: 'Crypto War · Bulls vs Bears ⚔️',
+    twDesc: 'Live crypto bulls vs bears battle for 650+ coins: Blue Army (long) vs Red Army (short). Big trades fire cannons, whales launch airstrikes.',
     battleAria: 'Live battle animation: the blue army is buyers (bulls), the red army is sellers (bears)',
     flowAria: 'Taker buy/sell volume over the last 2 minutes (one bar per 2 seconds: blue up = buys, red down = sells, line = cumulative net buying)', depthAria: 'Cumulative order book depth: bids in blue on the left, asks in red on the right',
     h1: 'Crypto War · Bulls vs Bears: live crypto battle',
@@ -171,5 +181,13 @@ export function applyI18n(root = document) {
   root.querySelectorAll('[data-i18n-ph]').forEach(el => { el.placeholder = t(el.dataset.i18nPh); });
   root.querySelectorAll('[data-i18n-aria]').forEach(el => { el.setAttribute('aria-label', t(el.dataset.i18nAria)); });
   const md = document.querySelector('meta[name="description"]'); if (md) md.content = t('metaDesc');
+  const meta = (sel, attr, val) => { const el = document.querySelector(sel); if (el) el.setAttribute(attr, val); };
+  meta('meta[property="og:site_name"]', 'content', t('ogSite'));
+  meta('meta[property="og:title"]', 'content', t('ogTitle'));
+  meta('meta[property="og:description"]', 'content', t('ogDesc'));
+  meta('meta[name="twitter:title"]', 'content', t('twTitle'));
+  meta('meta[name="twitter:description"]', 'content', t('twDesc'));
+  meta('meta[property="og:locale"]', 'content', lang === 'zh' ? 'zh_CN' : 'en_US');
+  meta('meta[property="og:locale:alternate"]', 'content', lang === 'zh' ? 'en_US' : 'zh_CN');
   document.querySelectorAll('[data-lang]').forEach(b => b.classList.toggle('on', b.dataset.lang === lang));
 }

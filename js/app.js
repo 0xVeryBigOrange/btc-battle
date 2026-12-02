@@ -1,10 +1,10 @@
-import { FeedManager, SOURCES, fetchMiniTickers, fetchBinance1s, fetchBinanceAggTrades, fetchOkxTrades, fetchCoinbaseTrades } from './feeds.js?v=080359c9';
-import { ls as store } from './store.js?v=080359c9';
-import { PRESET, universe, loadUniverse, loadTickers, fetchQuoteVolume, thresholdsFor, search as searchCoins, topByVolume, recents, pushRecent, favorites, toggleFav, primarySource } from './markets.js?v=080359c9';
-import { Battle } from './battle.js?v=080359c9';
-import { t as T, lang, setLang, onLang, applyI18n, fmtUsd, fmtShort, fmtNum, escH } from './i18n.js?v=080359c9';
-import { AudioController } from './music.js?v=080359c9';
-import { initChat } from './chat.js?v=080359c9';
+import { FeedManager, SOURCES, fetchMiniTickers, fetchBinance1s, fetchBinanceAggTrades, fetchOkxTrades, fetchCoinbaseTrades } from './feeds.js?v=d95d2a0e';
+import { ls as store } from './store.js?v=d95d2a0e';
+import { PRESET, universe, loadUniverse, loadTickers, fetchQuoteVolume, thresholdsFor, search as searchCoins, topByVolume, recents, pushRecent, favorites, toggleFav, primarySource } from './markets.js?v=d95d2a0e';
+import { Battle } from './battle.js?v=d95d2a0e';
+import { t as T, lang, setLang, onLang, applyI18n, fmtUsd, fmtShort, fmtNum, escH } from './i18n.js?v=d95d2a0e';
+import { AudioController } from './music.js?v=d95d2a0e';
+import { initChat } from './chat.js?v=d95d2a0e';
 
 const $ = (id) => document.getElementById(id);
 const pad = (n) => String(n).padStart(2, '0');
@@ -218,17 +218,34 @@ async function backfill(gen, firstTs, skew, liveSec) {
 }
 
 // OKX / Coinbase：用最近逐笔成交回填 10秒/1分钟/5分钟 窗口与大单（重连时只补断线期间）
+// 和大单战报一样边翻页边显示，最终结果（排序、去重、合并、窗口）与一次翻完再显示完全一致
 async function backfillTrades(gen, src, firstTs, skew, liveSec, prevTs) {
   if (gen !== S.bfGen) return;
-  const since = Math.max(firstTs - 300000, prevTs || 0), alive = () => gen === S.bfGen;
+  const since = Math.max(firstTs - 300000, prevTs || 0), alive = () => gen === S.bfGen, tag = ++bfSeq;
+  // 把已翻到的成交收成大单并显示。未翻完时最早那一毫秒可能被页边界截断 → 先不显示，等下一页补全
+  const harvest = (r, final) => {
+    if (!r) return [];
+    let tr = r.trades.filter(x => x.ts < firstTs && x.ts >= since && (!prevTs || x.ts > prevTs));
+    if (!r.complete && tr.length) { const cut = (Math.floor(tr[0].ts / 1000) + 1) * 1000; tr = tr.filter(x => x.ts >= cut); }
+    if (!final && tr.length) { const edge = tr[0].ts; tr = tr.filter(x => x.ts > edge); }
+    const out = []; let cur = null;
+    for (const x of tr) {
+      const usd = x.p * x.q;
+      if (cur && cur.ts === x.ts && cur.side === x.side) { cur.qty += x.q; cur.usd += usd; cur.price = cur.usd / cur.qty; }
+      else { if (cur) out.push(cur); cur = { ts: x.ts, side: x.side, price: x.p, qty: x.q, usd, bf: tag }; }
+    }
+    if (cur) out.push(cur);
+    const min = cfg().chips[0], old = out.filter(x => x.usd >= min);
+    S.big = S.big.filter(x => x.bf !== tag).concat(old).sort((a, b) => b.ts - a.ts).slice(0, 500);
+    return tr;
+  };
+  const onPage = (part) => { if (gen === S.bfGen) { harvest(part, false); if (S.bigLoading) renderTrades(); } };
   let r = null;
-  try { r = src === 'okx' ? await fetchOkxTrades(M, since, 12, alive) : await fetchCoinbaseTrades(M, since, 3, alive); } catch { r = null; }
+  try { r = src === 'okx' ? await fetchOkxTrades(M, since, 12, alive, onPage) : await fetchCoinbaseTrades(M, since, 3, alive, onPage); } catch { r = null; }
   if (gen !== S.bfGen) return;
   S.bigLoading = false;
-  if (!r) { renderTrades(); return; }
-  let tr = r.trades.filter(x => x.ts < firstTs && x.ts >= since && (!prevTs || x.ts > prevTs));
-  // 没翻到 since 就停了：最早那一秒可能不完整，丢掉
-  if (!r.complete && tr.length) { const cut = (Math.floor(tr[0].ts / 1000) + 1) * 1000; tr = tr.filter(x => x.ts >= cut); }
+  if (!r) { S.big = S.big.filter(x => x.bf !== tag); renderTrades(); return; }
+  let tr = harvest(r, true);
   const now = Math.floor(Date.now() / 1000), agg = new Map();
   for (const x of tr) {
     const ls = Math.floor((x.ts + skew) / 1000);
@@ -247,16 +264,6 @@ async function backfillTrades(gen, src, firstTs, skew, liveSec, prevTs) {
     const from = r.complete ? Math.floor((since + skew) / 1000) + 1 : tr.length ? Math.floor((tr[0].ts + skew) / 1000) : 0;
     if (from && from < liveSec && (!S.since || from < S.since)) S.since = Math.max(from, now - 299);
   }
-  // 大单：同毫秒同方向合并为一笔主动单
-  const out = []; let cur = null;
-  for (const x of tr) {
-    const usd = x.p * x.q;
-    if (cur && cur.ts === x.ts && cur.side === x.side) { cur.qty += x.q; cur.usd += usd; cur.price = cur.usd / cur.qty; }
-    else { if (cur) out.push(cur); cur = { ts: x.ts, side: x.side, price: x.p, qty: x.q, usd }; }
-  }
-  if (cur) out.push(cur);
-  const min = cfg().chips[0], old = out.filter(x => x.usd >= min);
-  if (old.length) S.big = S.big.concat(old).sort((a, b) => b.ts - a.ts).slice(0, 500);
   if (!prevTs && (r.complete || tr.length)) S.bigFrom = Math.min(S.bigFrom || Infinity, r.complete ? since : tr[0].ts);
   renderTrades();
 }

@@ -1,6 +1,6 @@
 // 行情数据层：Binance / OKX / Coinbase 公共 WebSocket（无需 API Key），自动故障切换
 // 输出统一事件：trade / ticker / book / status
-import { fetchJson, binFetch, binCanSpend, binBlockedFor } from './net.js?v=080359c9';
+import { fetchJson, binFetch, binCanSpend, binBlockedFor } from './net.js?v=d95d2a0e';
 
 
 export const SOURCES = {
@@ -356,8 +356,9 @@ export async function fetchMiniTickers() {
 
 // OKX 最近成交（REST，每页 100 条，按 tradeId 往回翻页）：用于 OKX 数据源开页时回填 10秒/1分钟/5分钟 窗口和大单
 // 返回 { trades: 按时间升序 [{ ts, p, q, side(主动方) }], complete: 是否已覆盖到 sinceMs }
+// onPage(部分结果)：每翻完一页、还要继续翻时回调一次，便于先显示已加载的大单
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
-export async function fetchOkxTrades(m, sinceMs, maxPages = 12, alive = () => true) {
+export async function fetchOkxTrades(m, sinceMs, maxPages = 12, alive = () => true, onPage = null) {
   const out = []; let after = '', complete = false;
   for (let i = 0; i < maxPages; i++) {
     if (!alive()) return null;
@@ -369,13 +370,14 @@ export async function fetchOkxTrades(m, sinceMs, maxPages = 12, alive = () => tr
     for (const t of d) { const ts = +t.ts, p = +t.px, q = +t.sz; if (ts > 0 && p > 0 && q > 0) out.push({ ts, p, q, side: t.side === 'sell' ? 'sell' : 'buy' }); }
     const last = d[d.length - 1]; after = last.tradeId;
     if (+last.ts < sinceMs) { complete = true; break; }
+    if (onPage && i < maxPages - 1) onPage({ trades: out.slice().sort((a, b) => a.ts - b.ts), complete: false });
     await sleep(150); // OKX 公共接口 20 次 / 2 秒
   }
   out.sort((a, b) => a.ts - b.ts);
   return { trades: out, complete };
 }
 // Coinbase 最近成交（REST，每页最多 1000 条，用 cb-after 往回翻页）。side 是挂单方方向，主动方取反
-export async function fetchCoinbaseTrades(m, sinceMs, maxPages = 3, alive = () => true) {
+export async function fetchCoinbaseTrades(m, sinceMs, maxPages = 3, alive = () => true, onPage = null) {
   const out = []; let after = '', complete = false;
   for (let i = 0; i < maxPages; i++) {
     if (!alive()) return null;
@@ -393,6 +395,7 @@ export async function fetchCoinbaseTrades(m, sinceMs, maxPages = 3, alive = () =
     for (const t of d) { const ts = Date.parse(t.time), p = +t.price, q = +t.size; if (ts > 0 && p > 0 && q > 0) { out.push({ ts, p, q, side: t.side === 'sell' ? 'buy' : 'sell' }); if (ts < oldest) oldest = ts; } }
     if (oldest < sinceMs) { complete = true; break; }
     if (!nextAfter || nextAfter === after) break;
+    if (onPage && i < maxPages - 1) onPage({ trades: out.slice().sort((a, b) => a.ts - b.ts), complete: false });
     after = nextAfter;
     await sleep(150);
   }
