@@ -340,7 +340,7 @@ html[lang=en] .wm-cn{letter-spacing:.04em;font-size:15px}
 .sp-row{display:grid;grid-template-columns:24px minmax(0,1.3fr) minmax(0,.9fr) minmax(0,1.1fr) 64px minmax(0,.8fr);align-items:center;gap:8px;padding:8px 10px;border-radius:10px;cursor:pointer;font-size:13px}
 .sp-row.act,.sp-row:hover{background:rgba(96,165,250,.12)}
 .sp-row.cur{box-shadow:inset 3px 0 0 var(--gold)}
-.sp-star{border:0;background:none;color:var(--mut);cursor:pointer;font-size:15px;padding:0;line-height:1}
+.sp-star{color:var(--mut);cursor:pointer;font-size:15px;line-height:1;text-align:center;user-select:none;-webkit-user-select:none}
 .sp-star.on{color:#fbbf24}
 .sp-sym{font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sp-sym small{color:var(--mut);font-weight:500;margin-left:2px}
 .sp-ex{font-size:11px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

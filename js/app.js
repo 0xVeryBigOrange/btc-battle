@@ -1,10 +1,10 @@
-import { FeedManager, SOURCES, fetchMiniTickers, fetchBinance1s, fetchBinanceAggTrades, fetchOkxTrades, fetchCoinbaseTrades } from './feeds.js?v=d95d2a0e';
-import { ls as store } from './store.js?v=d95d2a0e';
-import { PRESET, universe, loadUniverse, loadTickers, fetchQuoteVolume, thresholdsFor, search as searchCoins, topByVolume, recents, pushRecent, favorites, toggleFav, primarySource } from './markets.js?v=d95d2a0e';
-import { Battle } from './battle.js?v=d95d2a0e';
-import { t as T, lang, setLang, onLang, applyI18n, fmtUsd, fmtShort, fmtNum, escH } from './i18n.js?v=d95d2a0e';
-import { AudioController } from './music.js?v=d95d2a0e';
-import { initChat } from './chat.js?v=d95d2a0e';
+import { FeedManager, SOURCES, fetchMiniTickers, fetchBinance1s, fetchBinanceAggTrades, fetchOkxTrades, fetchCoinbaseTrades } from './feeds.js?v=67fd0291';
+import { ls as store } from './store.js?v=67fd0291';
+import { PRESET, universe, loadUniverse, loadTickers, fetchQuoteVolume, thresholdsFor, search as searchCoins, topByVolume, recents, pushRecent, favorites, toggleFav, primarySource } from './markets.js?v=67fd0291';
+import { Battle } from './battle.js?v=67fd0291';
+import { t as T, lang, setLang, onLang, applyI18n, fmtUsd, fmtShort, fmtNum, escH } from './i18n.js?v=67fd0291';
+import { AudioController } from './music.js?v=67fd0291';
+import { initChat } from './chat.js?v=67fd0291';
 
 const $ = (id) => document.getElementById(id);
 const pad = (n) => String(n).padStart(2, '0');
@@ -700,7 +700,8 @@ function rowHtml(m, i) {
   const px = m.last ? fmtPx(m.last, Math.min(m.dp ?? 2, 10)) : '--';
   const ch = m.chg != null && isFinite(m.chg) ? `<span class="sp-ch ${m.chg >= 0 ? 'pos' : 'neg'}">${m.chg >= 0 ? '+' : ''}${m.chg.toFixed(2)}%</span>` : '<span class="sp-ch">--</span>';
   return `<div class="sp-row${i === sAct ? ' act' : ''}${m.id === coin ? ' cur' : ''}" role="option" id="sp-o${i}" aria-selected="${i === sAct}" data-i="${i}" data-id="${esc(m.id)}">` +
-    `<button type="button" class="sp-star${fav ? ' on' : ''}" title="${esc(T('sFavT'))}" data-fav="${esc(m.id)}">${fav ? '★' : '☆'}</button>` +
+    // 星标不做成按钮：选项（role=option）里不能再嵌可聚焦控件（axe nested-interactive），鼠标/触摸照常点；键盘用 Shift+Enter 收藏，读屏读到「已收藏」
+    `<span class="sp-star${fav ? ' on' : ''}" title="${esc(T('sFavT'))}" data-fav="${esc(m.id)}" aria-hidden="true">${fav ? '★' : '☆'}</span>${fav ? `<span class="sr-only">${esc(T('sFavOn'))}</span>` : ''}` +
     `<span class="sp-sym">${sym}<small>/${m.binance || m.okx ? 'USDT' : 'USD'}</small></span><span class="sp-ex">${exLabel(m)}</span>` +
     `<span class="sp-px">${px}</span>${ch}<span class="sp-vol">${m.qv ? fmtUsd(m.qv) : '--'}</span></div>`;
 }
@@ -744,6 +745,11 @@ sIn.addEventListener('input', () => { sAct = 0; clearTimeout(sTimer); sTimer = s
 sIn.addEventListener('keydown', (e) => {
   if (e.key === 'ArrowDown') { e.preventDefault(); setAct(sAct + 1); }
   else if (e.key === 'ArrowUp') { e.preventDefault(); setAct(sAct - 1); }
+  else if (e.key === 'Enter' && e.shiftKey) { // Shift+Enter：收藏 / 取消收藏当前选中的币，选中项跟着它走（收藏分组会重排）
+    e.preventDefault(); clearTimeout(sTimer); if (sTimer) { sTimer = null; renderSearch(); }
+    const m = sItems[sAct]; if (!m) return;
+    toggleFav(m.id); renderSearch(); const i = sItems.indexOf(m); setAct(i >= 0 ? i : sAct);
+  }
   else if (e.key === 'Enter') { e.preventDefault(); clearTimeout(sTimer); if (sTimer) renderSearch(); pick(sItems[sAct]); }
   else if (e.key === 'Escape') { e.preventDefault(); closeSearch(); }
 });
