@@ -1,10 +1,10 @@
-import { FeedManager, SOURCES, fetchMiniTickers, fetchBinance1s, fetchBinanceAggTrades, fetchOkxTrades, fetchCoinbaseTrades } from './feeds.js?v=67fd0291';
-import { ls as store } from './store.js?v=67fd0291';
-import { PRESET, universe, loadUniverse, loadTickers, fetchQuoteVolume, thresholdsFor, search as searchCoins, topByVolume, recents, pushRecent, favorites, toggleFav, primarySource } from './markets.js?v=67fd0291';
-import { Battle } from './battle.js?v=67fd0291';
-import { t as T, lang, setLang, onLang, applyI18n, fmtUsd, fmtShort, fmtNum, escH } from './i18n.js?v=67fd0291';
-import { AudioController } from './music.js?v=67fd0291';
-import { initChat } from './chat.js?v=67fd0291';
+import { FeedManager, SOURCES, fetchMiniTickers, fetchBinance1s, fetchBinanceAggTrades, fetchOkxTrades, fetchCoinbaseTrades } from './feeds.js?v=8fa98c7a';
+import { ls as store } from './store.js?v=8fa98c7a';
+import { PRESET, universe, loadUniverse, loadTickers, fetchQuoteVolume, thresholdsFor, search as searchCoins, topByVolume, recents, pushRecent, favorites, toggleFav, primarySource } from './markets.js?v=8fa98c7a';
+import { Battle } from './battle.js?v=8fa98c7a';
+import { t as T, lang, setLang, onLang, applyI18n, fmtUsd, fmtShort, fmtNum, escH } from './i18n.js?v=8fa98c7a';
+import { AudioController } from './music.js?v=8fa98c7a';
+import { initChat } from './chat.js?v=8fa98c7a';
 
 const $ = (id) => document.getElementById(id);
 const pad = (n) => String(n).padStart(2, '0');
@@ -510,7 +510,7 @@ function drawFlow() {
   x.strokeStyle = '#fbbf24'; x.lineWidth = 1.8; x.shadowColor = '#fbbf24'; x.shadowBlur = 6; x.beginPath();
   cumPts.forEach((c, i) => { const y = mid - (c / cm) * (mid - 6); i ? x.lineTo(i * bw + bw / 2, y) : x.moveTo(bw / 2, y); });
   x.stroke(); x.shadowBlur = 0;
-  x.fillStyle = 'rgba(230,235,255,.5)'; x.font = '10px -apple-system, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif'; x.fillText(T('flowCap'), 6, 12);
+  x.fillStyle = 'rgba(230,235,255,.5)'; x.font = '10px -apple-system, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif'; x.fillText(T('flowCap'), 6, 12, W - 12); // 窄卡片（英文较长）时压缩到画布宽度内，不被截断
 }
 function drawDepth(d) {
   const [x, W, H] = prepCanvas($('depthChart'));
@@ -553,13 +553,13 @@ const VICTORY_SEC = 20;
 function refresh() {
   const C = M.base;
   const w10 = windowSum(10), w60 = windowSum(60), w300 = windowSum(300);
-  const f = (q, u) => `${fmtQ(q)} ${C} · ${fmtUsd(u)}`;
+  const f = (q, u) => `${fmtQ(q)}\u00a0${C}\u00a0· ${fmtUsd(u)}`; // 不换行空格：窄卡片里只在「·」后折行，数量/金额不被拆开
   // 窗口还没攒满（非 Binance 源无法回填历史 / 回填未完成）时如实标注已统计的秒数
   const cov = S.since ? Math.floor(Date.now() / 1000) - S.since + 1 : 0;
   const nt = (n) => cov < n ? T('only', cov) : '';
-  const i10 = setRatio('tk10', w10.bu, w10.su, 'buy', 'sell', T('buy') + ' ' + f(w10.b, w10.bu), T('sell') + ' ' + f(w10.s, w10.su), nt(10));
-  const i60 = setRatio('tk60', w60.bu, w60.su, 'buy', 'sell', T('buy') + ' ' + f(w60.b, w60.bu), T('sell') + ' ' + f(w60.s, w60.su), nt(60));
-  setRatio('tk300', w300.bu, w300.su, 'buy', 'sell', T('buy') + ' ' + f(w300.b, w300.bu), T('sell') + ' ' + f(w300.s, w300.su), nt(300));
+  const i10 = setRatio('tk10', w10.bu, w10.su, 'buy', 'sell', T('buy') + '\u00a0' + f(w10.b, w10.bu), T('sell') + '\u00a0' + f(w10.s, w10.su), nt(10));
+  const i60 = setRatio('tk60', w60.bu, w60.su, 'buy', 'sell', T('buy') + '\u00a0' + f(w60.b, w60.bu), T('sell') + '\u00a0' + f(w60.s, w60.su), nt(60));
+  setRatio('tk300', w300.bu, w300.su, 'buy', 'sell', T('buy') + '\u00a0' + f(w300.b, w300.bu), T('sell') + '\u00a0' + f(w300.s, w300.su), nt(300));
   const dl = w300.bu - w300.su, de = $('delta');
   const dq = w300.b - w300.s;
   de.textContent = (dl >= 0 ? '+' : '-') + fmtUsd(Math.abs(dl)) + ` (${dq >= 0 ? '+' : '-'}${fmtQ(Math.abs(dq))} ${C})`;
@@ -568,8 +568,8 @@ function refresh() {
   const d = computeDepth(); let ib = 0;
   if (d) {
     const cv = (r) => d.cover < r ? T('cover', (d.cover * 100).toFixed(2)) : ''; // 如 Coinbase 公共频道只给前 50 档
-    ib = setRatio('bk05', d.b05, d.a05, 'bid', 'ask', T('bid') + ' ' + fmtUsd(d.b05), T('ask') + ' ' + fmtUsd(d.a05), cv(0.0049));
-    setRatio('bk1', d.b1, d.a1, 'bid', 'ask', T('bid') + ' ' + fmtUsd(d.b1), T('ask') + ' ' + fmtUsd(d.a1), cv(0.0099));
+    ib = setRatio('bk05', d.b05, d.a05, 'bid', 'ask', T('bid') + '\u00a0' + fmtUsd(d.b05), T('ask') + '\u00a0' + fmtUsd(d.a05), cv(0.0049));
+    setRatio('bk1', d.b1, d.a1, 'bid', 'ask', T('bid') + '\u00a0' + fmtUsd(d.b1), T('ask') + '\u00a0' + fmtUsd(d.a1), cv(0.0099));
     $('bb').textContent = fmtP(d.bb); $('ba').textContent = fmtP(d.ba); $('spr').textContent = fmtP(d.ba - d.bb); // 按该币价格精度（PEPE 等低价币不再显示 0.00）
   }
   if (!document.hidden) { drawDepth(d); drawFlow(); } // 后台标签页不画小图表
