@@ -1,4 +1,4 @@
-import { ls as store } from './store.js?v=d18dced3';
+import { ls as store } from './store.js?v=0ccc0cae';
 // 网络请求 + Binance REST 限流保护
 // Binance 按 IP 计权重（6000/分钟），超限返回 429，屡次超限会 418 封 IP。浏览器读不到 x-mbx-used-weight 响应头，
 // 所以这里在本地按官方权重估算：每分钟最多用 2400（给同一 IP 的其它标签页留余量），收到 429/418 后整体暂停。

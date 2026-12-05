@@ -1,6 +1,6 @@
 // 行情数据层：Binance / OKX / Coinbase 公共 WebSocket（无需 API Key），自动故障切换
 // 输出统一事件：trade / ticker / book / status
-import { fetchJson, binFetch, binCanSpend, binBlockedFor, binMainBlocked, binMarkMain, binRestHosts } from './net.js?v=d18dced3';
+import { fetchJson, binFetch, binCanSpend, binBlockedFor, binMainBlocked, binMarkMain, binRestHosts } from './net.js?v=0ccc0cae';
 
 
 export const SOURCES = {
@@ -363,48 +363,85 @@ export async function fetchMiniTickers() {
 // OKX 最近成交（REST，每页 100 条，按 tradeId 往回翻页）：用于 OKX 数据源开页时回填 10秒/1分钟/5分钟 窗口和大单
 // 返回 { trades: 按时间升序 [{ ts, p, q, side(主动方) }], complete: 是否已覆盖到 sinceMs }
 // onPage(部分结果)：每翻完一页、还要继续翻时回调一次，便于先显示已加载的大单
+// 公共成交分页：OKX 每页最多 100 笔（约 20 次 / 2 秒），Coinbase 每页最多 1000 笔。
+// 行情快时 5 分钟窗口远超旧上限（OKX 12 页 / Coinbase 3 页），多翻几页并在 429 时退避重试。
+// 解析、排序、去重与 onPage 形状不变，最终合并结果与一次翻完再显示一致。
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
-export async function fetchOkxTrades(m, sinceMs, maxPages = 12, alive = () => true, onPage = null) {
-  const out = []; let after = '', complete = false;
+export const OKX_TRADE_PAGES = 80;
+export const CB_TRADE_PAGES = 50;
+const PAGE_GAP = 200;
+const MAX_429 = 5;
+
+export async function fetchOkxTrades(m, sinceMs, maxPages = OKX_TRADE_PAGES, alive = () => true, onPage = null) {
+  const out = []; let after = '', complete = false, n429 = 0, n5xx = 0, pages = 0, requests = 0;
   for (let i = 0; i < maxPages; i++) {
     if (!alive()) return null;
     let j;
-    try { j = await fetchJson(`https://www.okx.com/api/v5/market/history-trades?instId=${encodeURIComponent(m.okx)}&limit=100${after ? '&type=1&after=' + encodeURIComponent(after) : ''}`, 6000); }
-    catch { break; }
+    try {
+      requests++;
+      j = await fetchJson(`https://www.okx.com/api/v5/market/history-trades?instId=${encodeURIComponent(m.okx)}&limit=100${after ? '&type=1&after=' + encodeURIComponent(after) : ''}`, 6000);
+    } catch (e) {
+      const st = e && e.status;
+      const retry = (st === 429 && n429 < MAX_429) || (st >= 500 && st < 600 && n5xx < 2);
+      if (retry) {
+        if (st === 429) n429++; else n5xx++;
+        await sleep(st === 429 ? Math.min(8000, 1000 * (1 << (n429 - 1))) : 600 * n5xx);
+        i--;
+        continue;
+      }
+      break;
+    }
     const d = j && Array.isArray(j.data) ? j.data : [];
     if (!d.length) { complete = true; break; }
+    pages++;
     for (const t of d) { const ts = +t.ts, p = +t.px, q = +t.sz; if (ts > 0 && p > 0 && q > 0) out.push({ ts, p, q, side: t.side === 'sell' ? 'sell' : 'buy' }); }
     const last = d[d.length - 1]; after = last.tradeId;
     if (+last.ts < sinceMs) { complete = true; break; }
     if (onPage && i < maxPages - 1) onPage({ trades: out.slice().sort((a, b) => a.ts - b.ts), complete: false });
-    await sleep(150); // OKX 公共接口 20 次 / 2 秒
+    if (i < maxPages - 1) await sleep(PAGE_GAP); // OKX 公共接口约 20 次 / 2 秒
   }
   out.sort((a, b) => a.ts - b.ts);
-  return { trades: out, complete };
+  return { trades: out, complete, pages, requests };
 }
 // Coinbase 最近成交（REST，每页最多 1000 条，用 cb-after 往回翻页）。side 是挂单方方向，主动方取反
-export async function fetchCoinbaseTrades(m, sinceMs, maxPages = 3, alive = () => true, onPage = null) {
-  const out = []; let after = '', complete = false;
+export async function fetchCoinbaseTrades(m, sinceMs, maxPages = CB_TRADE_PAGES, alive = () => true, onPage = null) {
+  const out = []; let after = '', complete = false, n429 = 0, n5xx = 0, pages = 0, requests = 0;
   for (let i = 0; i < maxPages; i++) {
     if (!alive()) return null;
     let d, nextAfter = '';
     try {
       const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 6000);
       try {
+        requests++;
         const r = await fetch(`https://api.exchange.coinbase.com/products/${encodeURIComponent(m.coinbase)}/trades?limit=1000${after ? '&after=' + encodeURIComponent(after) : ''}`, { signal: ctl.signal });
+        if (r.status === 429 || (r.status >= 500 && r.status < 600)) {
+          if (r.status === 429) {
+            if (n429 >= MAX_429) break;
+            n429++;
+            const ra = parseInt(r.headers.get('Retry-After'), 10);
+            await sleep(Number.isFinite(ra) && ra > 0 ? ra * 1000 : Math.min(8000, 1000 * (1 << (n429 - 1))));
+          } else {
+            if (n5xx >= 2) break;
+            n5xx++;
+            await sleep(600 * n5xx);
+          }
+          i--;
+          continue;
+        }
         if (!r.ok) break;
         nextAfter = r.headers.get('cb-after') || ''; d = await r.json();
       } finally { clearTimeout(to); }
     } catch { break; }
     if (!Array.isArray(d) || !d.length) { complete = true; break; }
+    pages++;
     let oldest = Infinity;
     for (const t of d) { const ts = Date.parse(t.time), p = +t.price, q = +t.size; if (ts > 0 && p > 0 && q > 0) { out.push({ ts, p, q, side: t.side === 'sell' ? 'buy' : 'sell' }); if (ts < oldest) oldest = ts; } }
     if (oldest < sinceMs) { complete = true; break; }
     if (!nextAfter || nextAfter === after) break;
     if (onPage && i < maxPages - 1) onPage({ trades: out.slice().sort((a, b) => a.ts - b.ts), complete: false });
     after = nextAfter;
-    await sleep(150);
+    if (i < maxPages - 1) await sleep(PAGE_GAP);
   }
   out.sort((a, b) => a.ts - b.ts);
-  return { trades: out, complete };
+  return { trades: out, complete, pages, requests };
 }

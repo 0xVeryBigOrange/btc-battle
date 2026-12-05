@@ -1,10 +1,10 @@
-import { FeedManager, SOURCES, fetchMiniTickers, fetchBinance1s, fetchBinanceAggTrades, fetchOkxTrades, fetchCoinbaseTrades } from './feeds.js?v=d18dced3';
-import { ls as store } from './store.js?v=d18dced3';
-import { PRESET, universe, loadUniverse, loadTickers, fetchQuoteVolume, thresholdsFor, search as searchCoins, topByVolume, recents, pushRecent, favorites, toggleFav, primarySource } from './markets.js?v=d18dced3';
-import { Battle } from './battle.js?v=d18dced3';
-import { t as T, lang, setLang, onLang, applyI18n, fmtUsd, fmtShort, fmtNum, escH } from './i18n.js?v=d18dced3';
-import { AudioController } from './music.js?v=d18dced3';
-import { initChat } from './chat.js?v=d18dced3';
+import { FeedManager, SOURCES, fetchMiniTickers, fetchBinance1s, fetchBinanceAggTrades, fetchOkxTrades, fetchCoinbaseTrades, OKX_TRADE_PAGES, CB_TRADE_PAGES } from './feeds.js?v=0ccc0cae';
+import { ls as store } from './store.js?v=0ccc0cae';
+import { PRESET, universe, loadUniverse, loadTickers, fetchQuoteVolume, thresholdsFor, search as searchCoins, topByVolume, recents, pushRecent, favorites, toggleFav, primarySource } from './markets.js?v=0ccc0cae';
+import { Battle } from './battle.js?v=0ccc0cae';
+import { t as T, lang, setLang, onLang, applyI18n, fmtUsd, fmtShort, fmtNum, escH } from './i18n.js?v=0ccc0cae';
+import { AudioController } from './music.js?v=0ccc0cae';
+import { initChat } from './chat.js?v=0ccc0cae';
 
 const $ = (id) => document.getElementById(id);
 const pad = (n) => String(n).padStart(2, '0');
@@ -241,7 +241,7 @@ async function backfillTrades(gen, src, firstTs, skew, liveSec, prevTs) {
   };
   const onPage = (part) => { if (gen === S.bfGen) { harvest(part, false); if (S.bigLoading) renderTrades(); } };
   let r = null;
-  try { r = src === 'okx' ? await fetchOkxTrades(M, since, 12, alive, onPage) : await fetchCoinbaseTrades(M, since, 3, alive, onPage); } catch { r = null; }
+  try { r = src === 'okx' ? await fetchOkxTrades(M, since, OKX_TRADE_PAGES, alive, onPage) : await fetchCoinbaseTrades(M, since, CB_TRADE_PAGES, alive, onPage); } catch { r = null; }
   if (gen !== S.bfGen) return;
   S.bigLoading = false;
   if (!r) { S.big = S.big.filter(x => x.bf !== tag); renderTrades(); return; }
@@ -277,7 +277,9 @@ function statusText() {
   const lb = state === 'error' ? (T(label) || label) : label;
   const txt = state !== 'live' && navigator.onLine === false ? T('sOffline') // 断网时直接说明原因，而不是在几个交易所之间“重试/切换”
     : { connecting: T('sConnecting', lb), open: T('sOpen', lb), live: T('sLive', lb), error: T('sError', SOURCES[src].name, lb) }[state];
-  $('statusText').textContent = txt; statusEl.title = txt;
+  $('statusText').textContent = txt;
+  // 走官方公开镜像时，悬停说明为什么标签是 Binance (vision)
+  statusEl.title = (src === 'binance' && / \(vision\)$/.test(label)) ? T('visionTip') : txt;
 }
 const fm = new FeedManager({
   onStatus(state, label, src) {
@@ -709,7 +711,7 @@ function renderSearch() {
   const q = sIn.value.trim();
   const byId = (id) => universe.get(id) || PRESET[id];
   let html = ''; sItems = [];
-  const add = (title, list) => { list = list.filter(m => m && !sItems.includes(m)); if (!list.length) return; html += `<div class="sp-sec">${title}</div>`; for (const m of list) { html += rowHtml(m, sItems.length); sItems.push(m); } };
+  const add = (title, list) => { list = list.filter(m => m && !sItems.includes(m)); if (!list.length) return; if (title) html += `<div class="sp-sec">${title}</div>`; for (const m of list) { html += rowHtml(m, sItems.length); sItems.push(m); } };
   if (!universe.size && q) html = `<div class="sp-msg">${T('sLoading')}</div>`;
   else if (q) { add('', searchCoins(q, 40)); if (!sItems.length) html = `<div class="sp-msg">${esc(T('sNone', q))}</div>`; }
   else {

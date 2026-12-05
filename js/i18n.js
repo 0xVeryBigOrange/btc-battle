@@ -1,5 +1,5 @@
 // 中英文切换：?lang=zh|en > localStorage > 浏览器语言（zh* → 中文，其它 → 英文）
-import { ls as store } from './store.js?v=d18dced3';
+import { ls as store } from './store.js?v=0ccc0cae';
 const KEY = 'cw_lang';
 export const escH = (x) => String(x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function detect() {
@@ -85,6 +85,7 @@ const D = {
     flowCap: '近 2 分钟 主动买(上) / 卖(下) · 黄线=累计净额', depthWait: '等待盘口数据…', wallB: '买盘城墙 ', wallA: '卖盘城墙 ',
     depthCover: (p) => `该数据源深度覆盖约 ±${p}%`,
     sConnecting: (l) => `正在连接 ${l}…`, sOpen: (l) => `已连接 ${l}，等待数据…`, sLive: (l) => `实时 · ${l}`, sError: (n, r) => `${n} ${r}，重试/切换中…`,
+    visionTip: '币安官方公开镜像（data-api.binance.vision）。当前地区访问不了币安主站，所以改走这个镜像，行情与主站相同。',
     eClosed: '连接断开', eTimeout: '超时无数据', eStall: '数据中断', sOffline: '网络已断开，恢复后自动重连…',
     toCoin: (c) => `⚔️ 转战 ${c} 战场`,
     whale: (b, u) => `🐋 ${b ? '蓝军' : '红军'}巨鲸空袭<small>${b ? '主动买入' : '主动卖出'} ${u}</small>`,
@@ -147,6 +148,7 @@ const D = {
     flowCap: 'Last 2 min · taker buys (up) / sells (down) · yellow = cumulative net', depthWait: 'Waiting for order book…', wallB: 'Bid wall ', wallA: 'Ask wall ',
     depthCover: (p) => `This source covers about ±${p}% depth`,
     sConnecting: (l) => `Connecting to ${l}…`, sOpen: (l) => `Connected to ${l}, waiting for data…`, sLive: (l) => `Live · ${l}`, sError: (n, r) => `${n} ${r}, retrying / switching…`,
+    visionTip: "Binance's official public market-data mirror (data-api.binance.vision). Used because the main Binance site is unreachable in this region. The data is the same.",
     eClosed: 'connection lost', eTimeout: 'no data (timeout)', eStall: 'data stalled', sOffline: 'You are offline, will reconnect automatically…',
     toCoin: (c) => `⚔️ Moving to the ${c} front`,
     whale: (b, u) => `🐋 ${b ? 'Blue' : 'Red'} whale air strike<small>${b ? 'Taker buy' : 'Taker sell'} ${u}</small>`,
