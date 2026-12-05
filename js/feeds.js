@@ -1,6 +1,6 @@
 // 行情数据层：Binance / OKX / Coinbase 公共 WebSocket（无需 API Key），自动故障切换
 // 输出统一事件：trade / ticker / book / status
-import { fetchJson, binFetch, binCanSpend, binBlockedFor } from './net.js?v=8fa98c7a';
+import { fetchJson, binFetch, binCanSpend, binBlockedFor, binMainBlocked, binMarkMain, binRestHosts } from './net.js?v=d18dced3';
 
 
 export const SOURCES = {
@@ -206,10 +206,12 @@ export class FeedManager {
     if (mode !== 'auto' && !market[mode]) mode = 'auto'; // 该交易所没有这个币 → 自动
     this.mode = mode;
     this.order = mode === 'auto' ? avail : [mode];
-    this.idx = 0; this.binanceHost = 0; this.fails = 0;
+    this.idx = 0; this.binanceHost = this._binStart(); this.binTriedMain = false; this.fails = 0;
     this.probeEvery = PROBE_MIN; this.switchedBackAt = 0;
     this._connect();
   }
+  // 已知主域名在本地区不可用 → 直接从 vision 开始
+  _binStart() { return binMainBlocked() ? BINANCE_HOSTS.length - 1 : 0; }
   get source() { return this.order[this.idx]; }
   _connect() {
     if (this.conn) this.conn.close();
@@ -235,7 +237,11 @@ export class FeedManager {
   }
   _alive(label, src) {
     this.lastData = Date.now();
-    if (!this.gotData) { this.gotData = true; this.fails = 0; this.h.onStatus('live', label, src); }
+    if (!this.gotData) {
+      this.gotData = true; this.fails = 0; this.h.onStatus('live', label, src);
+      // 主域名两个端口都连不上、vision 却有数据 → 多半是地区限制，记下来；主域名有数据 → 清除标记
+      if (src === 'binance') { if (this.binanceHost < BINANCE_HOSTS.length - 1) binMarkMain(true); else if (this.binTriedMain) binMarkMain(false); }
+    }
   }
   _check() {
     if (!this.conn) return;
@@ -246,7 +252,7 @@ export class FeedManager {
   }
   // 探测 Binance WebSocket：能订阅成功就切回主数据源；探测失败则拉长下次探测间隔（1 → 2 → 4 … 最长 10 分钟）
   _probeBinance() {
-    const gen = this.gen, sym = String(this.market.binance).toLowerCase(), tries = [0, 2];
+    const gen = this.gen, sym = String(this.market.binance).toLowerCase(), tries = binMainBlocked() ? [2, 0] : [0, 2];
     this.probing = true; this.nextProbe = 0;
     const next = () => {
       if (gen !== this.gen || this.source === 'binance') { this.probing = false; return; }
@@ -280,9 +286,9 @@ export class FeedManager {
     // 刚切回 Binance 又断了 → 说明还不稳定，拉长下次探测间隔，避免来回切换
     if (this.source === 'binance' && this.switchedBackAt && Date.now() - this.switchedBackAt < 90000) { this.probeEvery = Math.min(this.probeEvery * 2, PROBE_MAX); this.switchedBackAt = 0; }
     // Binance 先尝试备用域名
-    if (this.source === 'binance' && this.binanceHost < BINANCE_HOSTS.length - 1 && !this.gotData) this.binanceHost++;
+    if (this.source === 'binance' && this.binanceHost < BINANCE_HOSTS.length - 1 && !this.gotData) { this.binanceHost++; this.binTriedMain = this.binanceHost === BINANCE_HOSTS.length - 1; }
     else if (this.mode === 'auto' && (this.fails >= 2 || !this.gotData)) {
-      this.idx = (this.idx + 1) % this.order.length; this.binanceHost = 0; this.fails = 0;
+      this.idx = (this.idx + 1) % this.order.length; this.binanceHost = this._binStart(); this.binTriedMain = false; this.fails = 0;
     }
     if (this.conn) { this.conn.close(); this.conn = null; }
     const delay = Math.min(1000 * Math.pow(1.6, this.fails), 10000);
@@ -331,7 +337,7 @@ export async function fetchBinanceAggTrades(m, hostIdx, beforeId, sinceMs, after
 export async function fetchMiniTickers() {
   const tries = [
     async () => {
-      for (const host of ['https://api.binance.com', 'https://data-api.binance.vision']) {
+      for (const host of binRestHosts()) {
         try {
           const j = await binFetch(`${host}/api/v3/ticker/24hr?symbols=${encodeURIComponent('["BTCUSDT","ETHUSDT"]')}&type=MINI`, 4, 5000);
           const o = {};

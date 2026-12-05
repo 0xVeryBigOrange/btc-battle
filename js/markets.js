@@ -1,11 +1,10 @@
-import { fetchJson, binFetch } from './net.js?v=8fa98c7a';
-import { ls as store } from './store.js?v=8fa98c7a';
+import { fetchJson, binFetch, binRestHosts } from './net.js?v=d18dced3';
+import { ls as store } from './store.js?v=d18dced3';
 // 币种宇宙：Binance（USDT 现货）为主，OKX（USDT 现货）、Coinbase（USD）补充；本地缓存 + 24h 行情排序
 const UKEY = 'cw_univ_v2', UTTL = 12 * 3600e3;
-const BIN_REST = ['https://api.binance.com', 'https://data-api.binance.vision'];
 
 async function binJson(path, ms, w) {
-  let err; for (const h of BIN_REST) { try { return await binFetch(h + path, w, ms); } catch (e) { err = e; if (e.rate) break; } }
+  let err; for (const h of binRestHosts()) { try { return await binFetch(h + path, w, ms); } catch (e) { err = e; if (e.rate) break; } }
   throw err;
 }
 const dec = (s) => { s = String(s); if (/e-/i.test(s)) return +s.split(/e-/i)[1]; const i = s.indexOf('.'); return i < 0 ? 0 : s.slice(i + 1).replace(/0+$/, '').length; };
