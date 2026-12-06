@@ -1,5 +1,5 @@
-import { fetchJson, binFetch, binRestHosts } from './net.js?v=6d5649b1';
-import { ls as store } from './store.js?v=6d5649b1';
+import { fetchJson, binFetch, binRestHosts } from './net.js?v=5656eefa';
+import { ls as store } from './store.js?v=5656eefa';
 // 币种宇宙：Binance（USDT 现货）为主，OKX（USDT 现货）、Coinbase（USD）补充；本地缓存 + 24h 行情排序
 const UKEY = 'cw_univ_v2', UTTL = 12 * 3600e3;
 

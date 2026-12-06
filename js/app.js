@@ -1,10 +1,10 @@
-import { FeedManager, SOURCES, fetchMiniTickers, fetchBinance1s, fetchBinanceAggTrades, fetchOkxTrades, fetchCoinbaseTrades, OKX_TRADE_PAGES, CB_TRADE_PAGES } from './feeds.js?v=6d5649b1';
-import { ls as store } from './store.js?v=6d5649b1';
-import { PRESET, universe, loadUniverse, loadTickers, fetchQuoteVolume, thresholdsFor, search as searchCoins, topByVolume, recents, pushRecent, favorites, toggleFav, primarySource } from './markets.js?v=6d5649b1';
-import { Battle } from './battle.js?v=6d5649b1';
-import { t as T, lang, setLang, onLang, applyI18n, fmtUsd, fmtShort, fmtNum, escH } from './i18n.js?v=6d5649b1';
-import { AudioController } from './music.js?v=6d5649b1';
-import { initChat } from './chat.js?v=6d5649b1';
+import { FeedManager, SOURCES, fetchMiniTickers, fetchBinance1s, fetchBinanceAggTrades, fetchOkxTrades, fetchCoinbaseTrades, OKX_TRADE_PAGES, CB_TRADE_PAGES } from './feeds.js?v=5656eefa';
+import { ls as store } from './store.js?v=5656eefa';
+import { PRESET, universe, loadUniverse, loadTickers, fetchQuoteVolume, thresholdsFor, search as searchCoins, topByVolume, recents, pushRecent, favorites, toggleFav, primarySource } from './markets.js?v=5656eefa';
+import { Battle } from './battle.js?v=5656eefa';
+import { t as T, lang, setLang, onLang, applyI18n, fmtUsd, fmtShort, fmtNum, escH } from './i18n.js?v=5656eefa';
+import { AudioController } from './music.js?v=5656eefa';
+import { initChat } from './chat.js?v=5656eefa';
 
 const $ = (id) => document.getElementById(id);
 const pad = (n) => String(n).padStart(2, '0');
@@ -380,12 +380,27 @@ function setMini(c, last, chg) {
   miniPrev[k] = last;
   if (chg != null && isFinite(chg)) { ch.textContent = (chg >= 0 ? '+' : '') + chg.toFixed(2) + '%'; ch.className = 'ct-ch ' + (chg >= 0 ? 'pos' : 'neg'); }
 }
+let miniTimer = 0, miniBusy = false;
 async function pollMini() {
-  if (document.hidden) return; // 后台标签页不轮询，省流量和 Binance 请求权重
-  const o = await fetchMiniTickers();
-  if (o) for (const c of Object.keys(o)) if (c !== coin || !S.last) setMini(c, o[c].last, o[c].chg);
+  if (document.hidden || miniBusy) return; // 后台标签页不轮询，省流量和 Binance 请求权重；进行中的请求不重复发
+  miniBusy = true;
+  try {
+    const o = await fetchMiniTickers();
+    if (o) for (const c of Object.keys(o)) if (c !== coin || !S.last) setMini(c, o[c].last, o[c].chg);
+  } finally { miniBusy = false; }
 }
-pollMini(); setInterval(pollMini, 4000);
+function startMiniPoll() { // 从现在起每 4 秒轮询；切回时会重开，避免再等上一轮剩下的时间
+  clearInterval(miniTimer);
+  miniTimer = setInterval(pollMini, 4000);
+}
+function kickMini() {
+  if (document.hidden) return;
+  pollMini();
+  startMiniPoll();
+}
+kickMini();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) kickMini(); });
+window.addEventListener('pageshow', (e) => { if (e.persisted && !document.hidden) kickMini(); }); // 从往返缓存恢复时 visibilitychange 不一定会再触发
 
 // ---------- 标签页标题：实时价格（切到别的标签页也能看行情）----------
 // 由行情消息驱动、每秒最多改一次：后台标签页的定时器会被浏览器限流到每分钟一次，但 WebSocket 消息不会
