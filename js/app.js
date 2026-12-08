@@ -1,10 +1,10 @@
-import { FeedManager, SOURCES, fetchMiniTickers, fetchBinance1s, fetchBinanceAggTrades, fetchOkxTrades, fetchCoinbaseTrades, OKX_TRADE_PAGES, CB_TRADE_PAGES } from './feeds.js?v=5656eefa';
-import { ls as store } from './store.js?v=5656eefa';
-import { PRESET, universe, loadUniverse, loadTickers, fetchQuoteVolume, thresholdsFor, search as searchCoins, topByVolume, recents, pushRecent, favorites, toggleFav, primarySource } from './markets.js?v=5656eefa';
-import { Battle } from './battle.js?v=5656eefa';
-import { t as T, lang, setLang, onLang, applyI18n, fmtUsd, fmtShort, fmtNum, escH } from './i18n.js?v=5656eefa';
-import { AudioController } from './music.js?v=5656eefa';
-import { initChat } from './chat.js?v=5656eefa';
+import { FeedManager, SOURCES, fetchMiniTickers, fetchBinance1s, fetchBinanceAggTrades, fetchBinanceLastAggId, fetchOkxTrades, fetchCoinbaseTrades, OKX_TRADE_PAGES, CB_TRADE_PAGES } from './feeds.js?v=fabd90b0';
+import { ls as store } from './store.js?v=fabd90b0';
+import { PRESET, universe, loadUniverse, loadTickers, fetchQuoteVolume, thresholdsFor, search as searchCoins, topByVolume, recents, pushRecent, favorites, toggleFav, primarySource } from './markets.js?v=fabd90b0';
+import { Battle } from './battle.js?v=fabd90b0';
+import { t as T, lang, setLang, onLang, applyI18n, fmtUsd, fmtShort, fmtNum, escH } from './i18n.js?v=fabd90b0';
+import { AudioController } from './music.js?v=fabd90b0';
+import { initChat } from './chat.js?v=fabd90b0';
 
 const $ = (id) => document.getElementById(id);
 const pad = (n) => String(n).padStart(2, '0');
@@ -64,17 +64,18 @@ const S = {
   px: new Array(120).fill(null).map(() => ({ sec: 0, p: 0 })), tickDir: 0,
   book: null, threshold: 0, surge: null, surgeSince: 0, wonFor: null,
   big: [], bigFrom: 0, bigLoading: false, lastAggId: 0, lastTs: 0,
-  since: 0, liveSec: null, bfGen: 0, // since: 统计窗口最早的完整秒；liveSec: 本次连接首笔实时成交所在秒
+  since: 0, liveSec: null, bfGen: 0, firstAggId: 0, // since: 统计窗口最早的完整秒；liveSec: 本次连接首笔实时成交所在秒
 };
+let idleSeq = 0, idleTimer = 0; // 冷门币无成交时的回填计时（见 kickIdle）
 function resetStats() {
   for (const b of S.buckets) { b.sec = 0; b.b = b.s = b.bu = b.su = b.n = 0; }
   for (const x of S.px) { x.sec = 0; x.p = 0; } S.tickDir = 0;
   S.book = null; S.last = 0; S.shownStr = ''; S.open24h = 0; S.hi = 0;
   S.surge = null; S.wonFor = null; smoothS = 0;
-  S.since = 0; S.liveSec = null; S.bfGen++; S.nEma = 0;
+  S.since = 0; S.liveSec = null; S.bfGen++; S.nEma = 0; idleSeq++;
   $('price').textContent = '--'; $('chg').textContent = '--'; $('chg').className = 'chg';
   ['hi', 'lo', 'vol'].forEach(id => $(id).textContent = '--');
-  S.big = []; S.bigFrom = 0; S.bigLoading = false; S.lastAggId = 0; S.lastTs = 0; pend = null; clearTimeout(pendTimer);
+  S.big = []; S.bigFrom = 0; S.bigLoading = false; S.lastAggId = 0; S.firstAggId = 0; S.lastTs = 0; pend = null; clearTimeout(pendTimer);
   renderTrades();
 }
 function bucket(sec) {
@@ -121,7 +122,7 @@ function onTrade(t, src) {
       setTimeout(backfillTrades, 1200, S.bfGen, src, t.ts, Date.now() - t.ts, sec, S.lastTs);
     }
   }
-  if (t.id) S.lastAggId = t.id;
+  if (t.id) { S.lastAggId = t.id; if (!S.firstAggId) S.firstAggId = t.id; }
   if (t.ts > 0) S.lastTs = t.ts;
   if (t.side === 'buy') { bk.b += t.qty; bk.bu += usd; } else { bk.s += t.qty; bk.su += usd; }
   bk.n++;
@@ -201,10 +202,12 @@ async function backfillBig(gen, firstId, afterId) {
 
 // 开页/重连时用 Binance 1 秒 K 线回填之前的成交（主动买卖量与每秒收盘价），
 // 这样 10 秒 / 1 分钟 / 5 分钟 一打开就是完整窗口，而不是“从打开网页起累计”
-async function backfill(gen, firstTs, skew, liveSec) {
+async function backfill(gen, firstTs, skew, liveSec, idle = false) {
   if (gen !== S.bfGen) return; // 1.5 秒内已切币 → 不再发请求
   const k = await fetchBinance1s(M, fm.binanceHost || 0, 300);
   if (!k || gen !== S.bfGen) return;
+  // 没有首笔成交可对时：最后一根 1 秒 K 线就是交易所当前这一秒（可能未收盘，不回填），用它估算本机与交易所的时间差
+  if (idle && k.length) { const lt = k[k.length - 1].t; firstTs = lt; skew = Date.now() - lt - 500; }
   const now = Math.floor(Date.now() / 1000);
   for (const x of k) {
     if (x.t + 1000 > firstTs) continue; // 只回填首笔实时成交之前的完整秒，避免重复计算
@@ -268,6 +271,28 @@ async function backfillTrades(gen, src, firstTs, skew, liveSec, prevTs) {
   renderTrades();
 }
 
+// 冷门币连上后可能几十秒都没有一笔成交：以前要等首笔成交才回填，10秒/1分钟/5分钟 一直显示「仅0秒」、大单列表空着。
+// 现在数据流已接通但 2.5 秒内仍无成交时，直接按当前时间回填（之后的首笔成交不再重复回填）
+async function kickIdle(seq, src) {
+  if (seq !== idleSeq || S.liveSec != null || S.src !== src || !lastStatus || lastStatus[0] !== 'live') return;
+  const gen = S.bfGen, now = Date.now(), sec = Math.floor(now / 1000);
+  S.liveSec = sec; if (!S.since) S.since = sec; if (!S.bigFrom) S.bigFrom = now;
+  if (src === 'binance') {
+    backfill(gen, now, 0, sec, true);
+    const afterId = S.lastAggId; S.firstAggId = 0;
+    S.bigLoading = !S.big.length; if (S.bigLoading) renderTrades();
+    const last = await fetchBinanceLastAggId(M, fm.binanceHost || 0);
+    if (gen !== S.bfGen) return;
+    if (last == null) { S.bigLoading = false; renderTrades(); return; }
+    // 请求期间若已收到实时成交，只回填它之前的部分，避免重复
+    const before = S.firstAggId ? Math.min(S.firstAggId, last + 1) : last + 1;
+    if (before - 1 > afterId) backfillBig(gen, before, afterId); else { S.bigLoading = false; renderTrades(); }
+  } else if (src === 'okx' || src === 'coinbase') {
+    S.bigLoading = !S.big.length; if (S.bigLoading) renderTrades();
+    backfillTrades(gen, src, now - 1500, 0, sec, S.lastTs);
+  }
+}
+
 // ---------- 数据源 ----------
 const statusEl = $('status');
 let lastStatus = null;
@@ -290,6 +315,8 @@ const fm = new FeedManager({
     if (state === 'open') introStep(65, 'introScout');
     if (state === 'live') { introStep(90, 'introReady'); finishIntro(); }
     if (src !== S.src) { if (S.src) resetStats(); S.src = src; }
+    clearTimeout(idleTimer); idleSeq++;
+    if (state === 'live') idleTimer = setTimeout(kickIdle, 2500, idleSeq, src);
     $('pair').textContent = `${M.base}/${SOURCES[src].quote} · ${SOURCES[src].name}`;
   },
   onTrade,
@@ -358,6 +385,7 @@ async function setCoin(id, { push = true, first = false } = {}) {
   battle.setThresholds(CF.th);
   if (!first) { battle.reset(); showBanner(T('toCoin', escH(m.base)), 'gold', 1600, true); }
   renderChips(); resetStats(); S.src = null;
+  if (!(m.last > 0) && vol && vol.last > 0) m.last = vol.last; // 直接打开链接时刚查过 24h 行情，也用它的最新价
   if (m.last > 0) S.last = m.last; // 冷门币可能几十秒没有成交 / 行情推送：先用搜索列表里的最新价（≤60 秒前），有成交后立即替换
   $('pair').textContent = `${m.base}/${SOURCES[primarySource(m)].quote}`;
   titlePx = 0; titleArrow = ''; updateTitle(true); // 换币立即更新标题（还没有价格时用普通标题）

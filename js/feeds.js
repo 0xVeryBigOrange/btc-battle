@@ -1,6 +1,6 @@
 // 行情数据层：Binance / OKX / Coinbase 公共 WebSocket（无需 API Key），自动故障切换
 // 输出统一事件：trade / ticker / book / status
-import { fetchJson, binFetch, binCanSpend, binBlockedFor, binMainBlocked, binMarkMain, binRestHosts } from './net.js?v=5656eefa';
+import { fetchJson, binFetch, binCanSpend, binBlockedFor, binMainBlocked, binMarkMain, binRestHosts } from './net.js?v=fabd90b0';
 
 
 export const SOURCES = {
@@ -331,6 +331,14 @@ export async function fetchBinanceAggTrades(m, hostIdx, beforeId, sinceMs, after
     }
   } catch (e) { if (!out.length) return null; }
   return sinceMs ? out.filter(x => x.T >= sinceMs) : out;
+}
+
+// Binance 最新一笔逐笔成交的 id（冷门币连上后一直没成交时，用它作为大单回填的起点）
+export async function fetchBinanceLastAggId(m, hostIdx = 0) {
+  try {
+    const a = await binFetch(`${BINANCE_HOSTS[hostIdx].rest}/api/v3/aggTrades?symbol=${m.binance}&limit=1`, 4, 6000);
+    return a.length && Number.isSafeInteger(a[0].a) ? a[0].a : null;
+  } catch { return null; }
 }
 
 // 双币迷你行情（REST 轮询，独立于主连接）：返回 { btc:{last,chg}, eth:{last,chg} }
