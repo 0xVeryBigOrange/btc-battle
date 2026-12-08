@@ -1,5 +1,5 @@
 // 中英文切换：?lang=zh|en > localStorage > 浏览器语言（zh* → 中文，其它 → 英文）
-import { ls as store } from './store.js?v=fabd90b0';
+import { ls as store } from './store.js?v=a313ea1e';
 const KEY = 'cw_lang';
 export const escH = (x) => String(x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function detect() {
@@ -61,6 +61,7 @@ const D = {
     introMusic: '点一下即可开启配乐',
     home: 'Crypto War 首页', wmCn: '多空战场', byTitle: '关注作者 大橙子 @0xVeryBigOrange', byName: '大橙子',
     connecting: '连接中…', source: '数据源', auto: '自动', music: '♪ 配乐',
+    liqTag: '低流动性', liqGo: (ex) => `切到 ${ex}`, liqAria: (ex) => `当前交易所 24 小时成交额较低，切换到成交额更高的 ${ex}`,
     audioTitle: '战争配乐 / 音效', audioAria: '战争配乐与音效', apTitle: '⚔️ 战争配乐 <small>随实时战况变化</small>',
     apMusic: '🎵 音乐', apSfx: '💥 音效', apVol: '🔊 音量',
     apNote: '太鼓 + 铜管实时合成，全部由行情驱动：成交越快鼓点越快（BPM）；价格每跳一下弹一个音，涨则上行、跌则下行；1 分钟涨跌决定明暗调；每笔大单一声炮响；总攻、胜利、巨鲸各有专属音效。切到后台自动暂停。',
@@ -124,6 +125,7 @@ const D = {
     introMusic: 'One tap turns the music on',
     home: 'Crypto War home', wmCn: 'Bulls vs Bears', byTitle: 'Follow the creator 大橙子 (Big Orange) @0xVeryBigOrange', byName: '大橙子 · Big Orange',
     connecting: 'Connecting…', source: 'Data source', auto: 'Auto', music: '♪ Music',
+    liqTag: 'Low liquidity', liqGo: (ex) => `Switch to ${ex}`, liqAria: (ex) => `This exchange has low 24h volume. Switch to ${ex}, which has more volume`,
     audioTitle: 'War music / SFX', audioAria: 'War music and sound effects', apTitle: '⚔️ War music <small>follows the live battle</small>',
     apMusic: '🎵 Music', apSfx: '💥 SFX', apVol: '🔊 Volume',
     apNote: 'Taiko drums + brass synthesized live, all driven by the market: faster trading → faster drums (BPM); every price tick plays a note, up when price rises, down when it falls; the 1-minute change sets major/minor mood; every big trade fires a cannon; surges, victories and whales have their own sounds. Pauses automatically in the background.',

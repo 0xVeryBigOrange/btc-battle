@@ -126,9 +126,16 @@ select option{background:#0f172a}
   -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;opacity:.6}
 
 .price-card{grid-area:price;display:grid;grid-template-columns:auto 1fr;column-gap:32px;align-items:center}
-.price-head{display:flex;gap:10px;align-items:center}
-.pair{font-weight:800;font-size:12.5px;padding:3px 9px;border-radius:8px;background:rgba(251,191,36,.12);color:var(--gold);border:1px solid rgba(251,191,36,.25)}
+.price-head{display:flex;gap:10px;align-items:center;flex-wrap:wrap;row-gap:6px}
+.pair{font-weight:800;font-size:12.5px;padding:3px 9px;border-radius:8px;background:rgba(251,191,36,.12);color:var(--gold);border:1px solid rgba(251,191,36,.25);white-space:nowrap}
 .tps{font-family:var(--mono);font-size:12px;color:var(--mut)}
+/* 当前交易所 24h 成交额很低、且别家明显更多时的小提示；按钮可点，不依赖悬停 */
+.liq-hint{display:inline-flex;align-items:center;gap:6px;flex-wrap:nowrap;max-width:100%}
+.liq-hint[hidden]{display:none}
+.liq-tag{font-size:11.5px;font-weight:700;color:#fde68a;background:rgba(251,191,36,.12);border:1px solid rgba(251,191,36,.35);border-radius:999px;padding:2px 8px;white-space:nowrap}
+.liq-go{font:600 11.5px var(--sans);color:#dbeafe;background:rgba(96,165,250,.14);border:1px solid rgba(147,197,253,.4);border-radius:999px;padding:5px 10px;min-height:28px;cursor:pointer;white-space:nowrap}
+.liq-go:hover{background:rgba(96,165,250,.26)}
+.liq-go:focus-visible{outline:2px solid rgba(147,197,253,.8);outline-offset:2px}
 .price{font-family:var(--mono);font-weight:800;font-size:clamp(34px,5.6vw,60px);letter-spacing:-.02em;line-height:1.12;transition:color .5s,text-shadow .5s;font-variant-numeric:tabular-nums;min-width:8ch}
 .price.up{color:#93c5fd;text-shadow:0 0 26px rgba(59,130,246,.8)}
 .price.down{color:#fca5a5;text-shadow:0 0 26px rgba(239,68,68,.8)}

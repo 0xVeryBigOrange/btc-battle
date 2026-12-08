@@ -1,5 +1,5 @@
-import { fetchJson, binFetch, binRestHosts } from './net.js?v=fabd90b0';
-import { ls as store } from './store.js?v=fabd90b0';
+import { fetchJson, binFetch, binRestHosts } from './net.js?v=a313ea1e';
+import { ls as store } from './store.js?v=a313ea1e';
 // 币种宇宙：Binance（USDT 现货）为主，OKX（USDT 现货）、Coinbase（USD）补充；本地缓存 + 24h 行情排序
 const UKEY = 'cw_univ_v2', UTTL = 12 * 3600e3;
 
@@ -123,6 +123,27 @@ export async function fetchQuoteVolume(m) {
     const t = await fetchJson(`https://api.exchange.coinbase.com/products/${m.coinbase}/stats`, 6000);
     return { qv: +t.volume * +t.last, last: +t.last, hi: +t.high, lo: +t.low };
   } catch { return null; }
+}
+
+// 单个币在三家交易所各自的 24h 成交额（报价币，USDT/USD）。未上架或请求失败为 null，与成交额为 0 区分开
+const exVolCache = new Map(); // id → { at, vols }
+export async function fetchExchangeVolumes(m) {
+  const hit = exVolCache.get(m.id);
+  if (hit && Date.now() - hit.at < 60000) return hit.vols;
+  const one = async (src) => {
+    if (!m[src]) return null;
+    try {
+      if (src === 'binance') { const t = await binJson(`/api/v3/ticker/24hr?symbol=${m.binance}&type=MINI`, 6000, 2); return +t.quoteVolume; }
+      if (src === 'okx') { const j = await fetchJson(`https://www.okx.com/api/v5/market/ticker?instId=${m.okx}`, 6000); return +j.data[0].volCcy24h; }
+      const t = await fetchJson(`https://api.exchange.coinbase.com/products/${m.coinbase}/stats`, 6000);
+      return (+t.volume || 0) * (+t.last || 0);
+    } catch { return null; }
+  };
+  const [binance, okx, coinbase] = await Promise.all([one('binance'), one('okx'), one('coinbase')]);
+  const vols = { binance, okx, coinbase };
+  // 至少一家成功才缓存，避免把全失败结果缓存 60 秒
+  if ([binance, okx, coinbase].some(v => v != null && isFinite(v))) exVolCache.set(m.id, { at: Date.now(), vols });
+  return vols;
 }
 
 // 模糊搜索：代码完全匹配 > 前缀 > 包含 > 子序列，同档按成交额排序

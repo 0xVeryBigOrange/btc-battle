@@ -1,10 +1,10 @@
-import { FeedManager, SOURCES, fetchMiniTickers, fetchBinance1s, fetchBinanceAggTrades, fetchBinanceLastAggId, fetchOkxTrades, fetchCoinbaseTrades, OKX_TRADE_PAGES, CB_TRADE_PAGES } from './feeds.js?v=fabd90b0';
-import { ls as store } from './store.js?v=fabd90b0';
-import { PRESET, universe, loadUniverse, loadTickers, fetchQuoteVolume, thresholdsFor, search as searchCoins, topByVolume, recents, pushRecent, favorites, toggleFav, primarySource } from './markets.js?v=fabd90b0';
-import { Battle } from './battle.js?v=fabd90b0';
-import { t as T, lang, setLang, onLang, applyI18n, fmtUsd, fmtShort, fmtNum, escH } from './i18n.js?v=fabd90b0';
-import { AudioController } from './music.js?v=fabd90b0';
-import { initChat } from './chat.js?v=fabd90b0';
+import { FeedManager, SOURCES, fetchMiniTickers, fetchBinance1s, fetchBinanceAggTrades, fetchBinanceLastAggId, fetchOkxTrades, fetchCoinbaseTrades, OKX_TRADE_PAGES, CB_TRADE_PAGES } from './feeds.js?v=a313ea1e';
+import { ls as store } from './store.js?v=a313ea1e';
+import { PRESET, universe, loadUniverse, loadTickers, fetchQuoteVolume, fetchExchangeVolumes, thresholdsFor, search as searchCoins, topByVolume, recents, pushRecent, favorites, toggleFav, primarySource } from './markets.js?v=a313ea1e';
+import { Battle } from './battle.js?v=a313ea1e';
+import { t as T, lang, setLang, onLang, applyI18n, fmtUsd, fmtShort, fmtNum, escH } from './i18n.js?v=a313ea1e';
+import { AudioController } from './music.js?v=a313ea1e';
+import { initChat } from './chat.js?v=a313ea1e';
 
 const $ = (id) => document.getElementById(id);
 const pad = (n) => String(n).padStart(2, '0');
@@ -318,6 +318,7 @@ const fm = new FeedManager({
     clearTimeout(idleTimer); idleSeq++;
     if (state === 'live') idleTimer = setTimeout(kickIdle, 2500, idleSeq, src);
     $('pair').textContent = `${M.base}/${SOURCES[src].quote} · ${SOURCES[src].name}`;
+    if (state === 'live') scheduleLiqCheck();
   },
   onTrade,
   onTicker(t) { S.open24h = t.open24h; S.hi = t.high24h; S.lo = t.low24h; S.vol = t.vol24h; if (!S.last) S.last = t.last; updateTitle(); },
@@ -330,6 +331,59 @@ if (!sel.value) sel.value = 'auto';
 window.addEventListener('offline', statusText);
 window.addEventListener('online', () => { if (!lastStatus || lastStatus[0] !== 'live') fm.start(sel.value, M); });
 sel.onchange = () => { store.setItem('bb_source', sel.value); resetStats(); fm.start(sel.value, M); };
+
+
+// ---------- 低流动性提示 ----------
+// 阈值：当前实际连接的交易所上，该币 24h 成交额（报价币 USDT/USD）< 100 万美元，
+// 并且三家（Binance / OKX / Coinbase）里成交额最高的那家至少是当前交易所的 2 倍。
+// 已经在成交额最高的交易所、成交额未知、或差距不到 2 倍时不显示。
+const LIQ_QV = 1e6, LIQ_RATIO = 2;
+let liqSeq = 0, liqBest = null, liqTimer = 0;
+function updateLiqHint() {
+  const box = $('liqHint');
+  if (!liqBest) { box.hidden = true; return; }
+  const name = SOURCES[liqBest].name;
+  $('liqTag').textContent = T('liqTag');
+  const btn = $('liqGo');
+  btn.textContent = T('liqGo', name);
+  btn.setAttribute('aria-label', T('liqAria', name));
+  box.hidden = false;
+}
+function pickBusiest(vols) {
+  let best = null, bestV = -1;
+  for (const s of ['binance', 'okx', 'coinbase']) {
+    const v = vols[s];
+    if (v == null || !isFinite(v) || !M[s]) continue;
+    if (v > bestV) { bestV = v; best = s; }
+  }
+  return best ? { src: best, v: bestV } : null;
+}
+async function checkLiquidity(seq) {
+  const m = M, src = S.src;
+  if (!m || !src) return;
+  const vols = await fetchExchangeVolumes(m);
+  if (seq !== liqSeq || m !== M || src !== S.src) return;
+  const cur = vols[src];
+  const best = pickBusiest(vols);
+  const thin = cur != null && isFinite(cur) && cur < LIQ_QV;
+  const worth = best && best.src !== src && best.v >= Math.max(cur, 0) * LIQ_RATIO && best.v > 0;
+  liqBest = (thin && worth) ? best.src : null;
+  updateLiqHint();
+}
+function scheduleLiqCheck(reset) {
+  if (reset) { liqBest = null; updateLiqHint(); }
+  const seq = ++liqSeq;
+  clearTimeout(liqTimer);
+  liqTimer = setTimeout(() => checkLiquidity(seq), 400);
+}
+$('liqGo').onclick = () => {
+  if (!liqBest || !M[liqBest]) return;
+  sel.value = liqBest;
+  store.setItem('bb_source', sel.value);
+  liqBest = null; updateLiqHint();
+  resetStats();
+  fm.start(sel.value, M);
+};
 
 // ---------- 币种切换 ----------
 const tabs = [...document.querySelectorAll('#coinTabs button[data-coin]')];
@@ -391,6 +445,7 @@ async function setCoin(id, { push = true, first = false } = {}) {
   titlePx = 0; titleArrow = ''; updateTitle(true); // 换币立即更新标题（还没有价格时用普通标题）
   requestAnimationFrame(fitHeader);
   fm.start(sel.value, m);
+  scheduleLiqCheck(true);
 }
 tabs.forEach(b => b.onclick = () => setCoin(b.dataset.coin === 'cur' ? coin : b.dataset.coin));
 window.addEventListener('popstate', () => setCoin(new URLSearchParams(location.search).get('coin') || 'btc', { push: false }));
@@ -724,7 +779,7 @@ if (AP.music || AP.sfx) audio.tryAutoStart().then(updateMusicInd);
 // 开场“点击进入战场”
 $('introGo').onclick = (e) => { e.stopPropagation(); onGesture(); closeIntro(); };
 intro.addEventListener('click', () => { if (intro.classList.contains('ready')) { onGesture(); closeIntro(); } });
-document.addEventListener('keydown', (e) => { if (intro.classList.contains('ready') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onGesture(); closeIntro(); } });
+document.addEventListener('keydown', (e) => { if (intro.isConnected && !intro.classList.contains('done') && intro.classList.contains('ready') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onGesture(); closeIntro(); } }); // 开场移除后不再吞掉 Enter/空格，按钮才能用键盘激活
 mInd.onclick = (e) => { e.stopPropagation(); if (audio.locked) onGesture(); else pop.hidden = !pop.hidden; };
 audioBtn.onclick = (e) => { e.stopPropagation(); pop.hidden = !pop.hidden; };
 document.addEventListener('click', (e) => { if (!pop.hidden && !e.target.closest('.audio-wrap')) pop.hidden = true; });
@@ -841,7 +896,7 @@ setInterval(() => { if (document.hidden) return; const sig = $('statusText').tex
 // ---------- 语言切换 ----------
 document.querySelectorAll('[data-lang]').forEach(b => b.onclick = (e) => { e.stopPropagation(); setLang(b.dataset.lang); });
 onLang(() => {
-  renderChips(); renderTrades(); statusText(); updateMusicInd(); refresh(); if (!sPop.hidden) renderSearch();
+  renderChips(); renderTrades(); statusText(); updateLiqHint(); updateMusicInd(); refresh(); if (!sPop.hidden) renderSearch();
   if (intro.isConnected) introMsg.textContent = T(...introKey);
   updateTitle(true);
   requestAnimationFrame(fitHeader);
