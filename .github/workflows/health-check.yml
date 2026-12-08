@@ -1,0 +1,58 @@
+# Crypto War 线上健康检查。定时任务在仓库连续 60 天没有提交时，GitHub 会自动停掉；
+# 之后任意一次推送或手动运行（workflow_dispatch）都会重新启用。
+name: Crypto War 在线检查
+
+on:
+  schedule:
+    # 每 30 分钟一次（UTC 每小时的 :13 和 :43，避开整点高峰；新加坡时间同样是 :13 和 :43）
+    - cron: '13,43 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: crypto-war-health-check
+  cancel-in-progress: false
+
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      REPORT_FILE: ${{ github.workspace }}/health-report.md
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: 安装 playwright-core（无头浏览器冒烟用）
+        run: npm install --no-save --no-package-lock --ignore-scripts playwright-core@1.65.2
+
+      - name: 运行在线检查
+        id: check
+        continue-on-error: true
+        run: node .github/scripts/health-check.mjs
+
+      - name: 写入运行摘要
+        if: always()
+        run: |
+          if [ -f "$REPORT_FILE" ]; then
+            { echo '## Crypto War 在线检查'; echo; cat "$REPORT_FILE"; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: 维护提醒 issue（失败时新开或追加评论，恢复时自动关闭）
+        if: always() && steps.check.outcome != 'skipped' && steps.check.outcome != 'cancelled'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ALL_OK: ${{ steps.check.outcome == 'success' && 'true' || 'false' }}
+        run: node .github/scripts/manage-issue.mjs
+
+      - name: 检查失败则标记本次运行为失败
+        if: steps.check.outcome == 'failure'
+        run: exit 1
