@@ -1,6 +1,6 @@
 // 行情数据层：Binance / OKX / Coinbase 公共 WebSocket（无需 API Key），自动故障切换
 // 输出统一事件：trade / ticker / book / status
-import { fetchJson, binFetch, binCanSpend, binBlockedFor, binMainBlocked, binMarkMain, binRestHosts } from './net.js?v=a313ea1e';
+import { fetchJson, binFetch, binCanSpend, binBlockedFor, binMainBlocked, binMarkMain, binRestHosts } from './net.js?v=7d33ccc5';
 
 
 export const SOURCES = {
@@ -44,7 +44,7 @@ function connectBinance(h, hostIdx, m) {
   const S = m.binance.toLowerCase();
   const host = BINANCE_HOSTS[hostIdx];
   const book = new OrderBook();
-  let closed = false, ws, buffer = [], lastU = null, syncing = false, resyncTimer;
+  let closed = false, ws, buffer = [], lastU = null, syncing = false, resyncTimer, lastSnap = 0;
   const url = `${host.ws}/stream?streams=${S}@aggTrade/${S}@depth@100ms/${S}@miniTicker`;
   ws = new WebSocket(url);
 
@@ -65,7 +65,7 @@ function connectBinance(h, hostIdx, m) {
       for (let i = 0; i < pending.length; i++) { applyDiff(pending[i], true); if (lastU == null) { buffer = pending.slice(i); break; } }
       // 快照比缓冲的增量还旧（中间缺包）→ 重新拉快照，否则盘口会一直停在旧状态直到下次定时刷新
       if (lastU == null) { syncing = false; setTimeout(snapshot, 500); return; }
-      book.ready = true;
+      book.ready = true; lastSnap = Date.now();
       h.onBook(book);
     } catch (e) {
       h.onLog && h.onLog('Binance 深度快照失败: ' + e.message);
@@ -102,9 +102,12 @@ function connectBinance(h, hostIdx, m) {
   };
   ws.onerror = () => {};
   ws.onclose = () => { if (!closed) h.onClose(); };
-  // 定期刷新快照，补齐快照范围外的价位
-  resyncTimer = setInterval(() => { if (!syncing && ws.readyState === 1) { lastU = null; snapshot(); } }, 120000);
-  return { close() { closed = true; clearInterval(resyncTimer); try { ws.close(); } catch {} }, book };
+  // 定期刷新快照，补齐快照范围外的价位。后台标签页跳过（5000 档快照约 50KB、权重 250；增量流仍在跑，盘口不会失步），
+  // 切回前台时若已超过 2 分钟没刷新就马上补一次
+  const resync = () => { if (!closed && !syncing && ws.readyState === 1 && !document.hidden && Date.now() - lastSnap >= 100000) { lastU = null; snapshot(); } };
+  resyncTimer = setInterval(resync, 120000);
+  document.addEventListener('visibilitychange', resync);
+  return { close() { closed = true; clearInterval(resyncTimer); document.removeEventListener('visibilitychange', resync); try { ws.close(); } catch {} }, book };
 }
 
 // ---------------- OKX ----------------
@@ -143,8 +146,11 @@ function connectOKX(h, m) {
     }
   };
   ws.onerror = () => {};
-  ws.onclose = () => { clearInterval(pingT); clearInterval(bookT); if (!closed) h.onClose(); };
-  return { close() { closed = true; clearInterval(pingT); clearInterval(bookT); try { ws.close(); } catch {} }, book };
+  // 切回前台马上拉一次盘口，不用等下一个 2.5 秒轮询（后台期间盘口暂停刷新）
+  const onVis = () => { if (!document.hidden && !closed && ws.readyState === 1) pollBook(); };
+  document.addEventListener('visibilitychange', onVis);
+  ws.onclose = () => { clearInterval(pingT); clearInterval(bookT); document.removeEventListener('visibilitychange', onVis); if (!closed) h.onClose(); };
+  return { close() { closed = true; clearInterval(pingT); clearInterval(bookT); document.removeEventListener('visibilitychange', onVis); try { ws.close(); } catch {} }, book };
 }
 
 // ---------------- Coinbase ----------------
