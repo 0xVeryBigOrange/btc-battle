@@ -1,7 +1,7 @@
 // 匿名喊单评论区 + 弹幕：Supabase REST（读/写）+ Realtime WebSocket（postgres_changes INSERT），不依赖 SDK
-import { ls as store, ss as sessStore } from './store.js?v=7d33ccc5';
+import { ls as store, ss as sessStore } from './store.js?v=25b96b0e';
 // 只使用公开的 publishable key；表开启 RLS，匿名只能读和发，数据库端限流（同 IP 3 秒 1 条 / 每分钟 10 条）
-import { t as T, onLang, lang as _lang } from './i18n.js?v=7d33ccc5';
+import { t as T, onLang, lang as _lang } from './i18n.js?v=25b96b0e';
 
 const SB_URL = 'https://gtdvykkdvpzsnhlqlgun.supabase.co';
 const SB_KEY = 'sb_publishable_i5XDXdgwAMTA0PHFCWTeew_qDAv9-pU';
@@ -101,7 +101,7 @@ export function initChat({ getCoin, battleHost }) {
   const items = new Map(); // id → comment
   let mine0 = []; try { mine0 = JSON.parse(sessStore.getItem('cw_mine') || '[]'); } catch {}
   const mine = new Set(Array.isArray(mine0) ? mine0.filter(Number.isSafeInteger) : []);
-  let lastId = 0, state = 'loading', ws = null, wsRef = 0, hb = null, backoff = 1000, cooldown = 0, msgTimer = null, retryT = null;
+  let lastId = 0, state = 'loading', ws = null, wsRef = 0, hb = null, alive = true, probeT = null, backoff = 1000, cooldown = 0, msgTimer = null, retryT = null;
 
   // 昵称：本机固定一个随机编号，前缀随语言（中文 韭菜#1234 / 英文 Degen#1234）
   let nickNum = store.getItem('cw_nick_num');
@@ -206,20 +206,23 @@ export function initChat({ getCoin, battleHost }) {
   // Realtime（Phoenix 协议）
   function connect() {
     try { ws && ws.close(); } catch {}
-    clearInterval(hb);
+    clearInterval(hb); clearTimeout(probeT); alive = true;
     const sock = ws = new WebSocket(`${SB_URL.replace('https', 'wss')}/realtime/v1/websocket?apikey=${SB_KEY}&vsn=1.0.0`);
     const topic = 'realtime:cw-comments';
+    let joined = false;
     const send = (o) => { if (sock.readyState === 1) sock.send(JSON.stringify(o)); };
     sock.onopen = () => {
       const ref = String(++wsRef);
       send({ topic, event: 'phx_join', ref, join_ref: ref, payload: { config: { broadcast: { self: false, ack: false }, presence: { key: '', enabled: false }, postgres_changes: [{ event: 'INSERT', schema: 'public', table: 'comments' }], private: false } } });
-      hb = setInterval(() => send({ topic: 'phoenix', event: 'heartbeat', payload: {}, ref: String(++wsRef) }), 25000);
+      // 上一次心跳之后服务器一条消息都没回、或 25 秒还没订阅成功 → 连接已经“假活”（换网络/手机休眠后常见），主动断开重连
+      hb = setInterval(() => { if (!alive || !joined) return dead(sock); alive = false; send({ topic: 'phoenix', event: 'heartbeat', payload: {}, ref: String(++wsRef) }); }, 25000);
     };
     sock.onmessage = (e) => {
+      if (sock === ws) alive = true; // 任何服务器消息（含心跳回复）都说明连接还活着
       let m; try { m = JSON.parse(e.data); } catch { return; }
       if (m.topic !== topic) return;
       if (m.event === 'phx_reply' && m.payload && m.payload.status === 'ok' && m.payload.response && m.payload.response.postgres_changes) {
-        backoff = 1000; setState('live'); load(); // 补齐断线期间的留言
+        joined = true; backoff = 1000; setState('live'); load(); // 补齐断线期间的留言
       } else if (m.event === 'postgres_changes') {
         const r = m.payload && m.payload.data && m.payload.data.record;
         // 只接受服务器推送的 public.comments INSERT；广播(broadcast)等其它事件一律忽略，字段再校验一遍
@@ -234,6 +237,21 @@ export function initChat({ getCoin, battleHost }) {
       clearInterval(hb); if (state === 'live') setState('reconnect');
       setTimeout(() => { if (sock === ws) connect(); }, backoff); backoff = Math.min(30000, backoff * 2);
     };
+  }
+
+  // 假活连接：不等浏览器的关闭握手（断网时可能要很久），直接走断线重连流程
+  function dead(sock) {
+    if (sock !== ws) return;
+    const f = sock.onclose; sock.onclose = null; try { sock.close(); } catch {} f && f();
+  }
+  // 网络恢复 / 切回前台：没连上就立刻重连；看似连着就发一次心跳，5 秒内没回复按断线处理
+  function revive() {
+    if (state === 'down') { clearTimeout(retryT); load(); }
+    if (!ws || ws.readyState > 1) { backoff = 1000; connect(); return; }
+    if (ws.readyState !== 1) return;
+    const sock = ws; alive = false; clearTimeout(probeT);
+    try { sock.send(JSON.stringify({ topic: 'phoenix', event: 'heartbeat', payload: {}, ref: String(++wsRef) })); } catch {}
+    probeT = setTimeout(() => { if (sock === ws && !alive) { backoff = 1000; dead(sock); } }, 5000);
   }
 
   // 发送
@@ -279,6 +297,7 @@ export function initChat({ getCoin, battleHost }) {
   onLang(rerender);
   setState('loading');
   load().then(() => connect());
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && (!ws || ws.readyState > 1)) { backoff = 1000; connect(); } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) revive(); });
+  window.addEventListener('online', revive);
   window.__chat = { dm, items, get state() { return state; } };
 }
