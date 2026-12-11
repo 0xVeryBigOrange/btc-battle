@@ -502,3 +502,9 @@ mark.sp-hl{background:none;color:#fde68a}
   .state{padding:4px 6px;font-size:11px}
   .pl b{font-size:16px}
 }
+
+/* 平板（641–768px）：价格卡改为上下排列——价格在上、战力在下。原来左右两栏时左栏太窄，价格位数到达后会折成两行，
+   高/低/24h 量也会折成两三行，整张卡变高、下面的战场卡被推下去；英文战力标签（如「Red power」）也会超出卡片 */
+@media (min-width:641px) and (max-width:768px){
+  .price-card{grid-template-columns:minmax(0,1fr);row-gap:12px}
+}
