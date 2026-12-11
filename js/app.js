@@ -1,10 +1,10 @@
-import { FeedManager, SOURCES, fetchMiniTickers, fetchBinance1s, fetchBinanceAggTrades, fetchBinanceLastAggId, fetchOkxTrades, fetchCoinbaseTrades, OKX_TRADE_PAGES, CB_TRADE_PAGES } from './feeds.js?v=b2959499';
-import { ls as store } from './store.js?v=b2959499';
-import { PRESET, universe, loadUniverse, loadTickers, fetchQuoteVolume, fetchExchangeVolumes, thresholdsFor, search as searchCoins, topByVolume, recents, pushRecent, favorites, toggleFav, primarySource } from './markets.js?v=b2959499';
-import { Battle } from './battle.js?v=b2959499';
-import { t as T, lang, setLang, onLang, applyI18n, fmtUsd, fmtShort, fmtNum, escH } from './i18n.js?v=b2959499';
-import { AudioController } from './music.js?v=b2959499';
-import { initChat } from './chat.js?v=b2959499';
+import { FeedManager, SOURCES, fetchMiniTickers, fetchBinance1s, fetchBinanceAggTrades, fetchBinanceLastAggId, fetchOkxTrades, fetchCoinbaseTrades, OKX_TRADE_PAGES, CB_TRADE_PAGES } from './feeds.js?v=e8bd4f17';
+import { ls as store } from './store.js?v=e8bd4f17';
+import { PRESET, universe, loadUniverse, loadTickers, fetchQuoteVolume, fetchExchangeVolumes, thresholdsFor, search as searchCoins, topByVolume, recents, pushRecent, favorites, toggleFav, primarySource } from './markets.js?v=e8bd4f17';
+import { Battle } from './battle.js?v=e8bd4f17';
+import { t as T, lang, setLang, onLang, applyI18n, fmtUsd, fmtShort, fmtNum, escH } from './i18n.js?v=e8bd4f17';
+import { AudioController } from './music.js?v=e8bd4f17';
+import { initChat } from './chat.js?v=e8bd4f17';
 
 const $ = (id) => document.getElementById(id);
 const pad = (n) => String(n).padStart(2, '0');
@@ -313,7 +313,7 @@ const fm = new FeedManager({
     if (state === 'connecting' || state === 'open') S.liveSec = null; // 新连接 → 首笔成交后重新回填断线期间
     if (state === 'connecting') introStep(40, 'introConn', label);
     if (state === 'open') introStep(65, 'introScout');
-    if (state === 'live') { introStep(90, 'introReady'); finishIntro(); }
+    if (state === 'live') { introStep(90, 'introReady'); finishIntro(); headerReady(); }
     if (src !== S.src) { if (S.src) resetStats(); S.src = src; }
     clearTimeout(idleTimer); idleSeq++;
     if (state === 'live') idleTimer = setTimeout(kickIdle, 2500, idleSeq, src);
@@ -883,7 +883,10 @@ setTimeout(() => loadUniverse().catch(() => {}), 3000); // 首屏之后再后台
 
 // ---------- 顶栏自适应（按实际内容宽度换行，避免作者徽章盖住币种切换）----------
 const topbar = document.querySelector('.topbar');
+let hdrEarly = true; // 连接状态稳定前由 CSS 预排版决定顶栏布局，fitHeader 先不改
 function fitHeader() {
+  if (hdrEarly) return;
+  document.documentElement.classList.add('hdr-fit'); // 先撤掉首屏预排版，再按实际宽度测量
   const bw = document.querySelector('.brand-wrap'), ct = document.querySelector('.controls'), tb = $('coinTabs');
   topbar.classList.remove('stack', 'stack2', 'stack3', 'stack4');
   const cs = getComputedStyle(topbar), inner = topbar.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
@@ -898,6 +901,8 @@ function fitHeader() {
   }
   moveInd();
 }
+function headerReady() { if (!hdrEarly) return; hdrEarly = false; fitHeader(); }
+setTimeout(headerReady, 8000); // 一直连不上时也交给 JS
 window.addEventListener('resize', fitHeader);
 document.fonts && document.fonts.ready.then(fitHeader);
 let fitSig = '';

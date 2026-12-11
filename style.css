@@ -466,4 +466,39 @@ mark.sp-hl{background:none;color:#fde68a}
   .sp-sym small{font-size:12px}
   .trades-head,.trades li{grid-template-columns:58px 42px 1fr .8fr 1fr;gap:4px}
 }
+/* ---------- 顶栏首屏预排版：JS（fitHeader）接管前就按最终布局排好，避免加载时币种标签从第一行跳到第二行、作者徽章上下跳 ----------
+   语言由 lang-init.js 在首屏前定好；fitHeader 在连接状态稳定（实时）后第一次运行时给 <html> 加 hdr-fit，之后完全由 JS 的 stack 类决定 */
+@media (min-width:1101px){
+  html:not(.hdr-fit) .topbar{grid-template-columns:auto auto;grid-template-areas:"brand controls" "tabs tabs"}
+  html:not(.hdr-fit) .topbar .brand-wrap{grid-area:brand}html:not(.hdr-fit) .topbar .controls{grid-area:controls}
+  html:not(.hdr-fit) .topbar .coin-tabs{grid-area:tabs;justify-self:stretch}
+  html:not(.hdr-fit) .topbar .coin-tabs button{flex:1;justify-content:center}
+}
+/* 超宽屏只有 BTC/ETH 两个标签时首屏就是一行：中文 ≥1640、英文 ≥1820 */
+@media (min-width:1640px){
+  html:not(.hdr-fit):not(.hdr-cur):lang(zh) .topbar{grid-template-columns:auto 1fr auto;grid-template-areas:none}
+  html:not(.hdr-fit):not(.hdr-cur):lang(zh) .topbar .brand-wrap,html:not(.hdr-fit):not(.hdr-cur):lang(zh) .topbar .controls,html:not(.hdr-fit):not(.hdr-cur):lang(zh) .topbar .coin-tabs{grid-area:auto}
+  html:not(.hdr-fit):not(.hdr-cur):lang(zh) .topbar .coin-tabs{justify-self:center}
+  html:not(.hdr-fit):not(.hdr-cur):lang(zh) .topbar .coin-tabs button{flex:none}
+}
+@media (min-width:1820px){
+  html:not(.hdr-fit):not(.hdr-cur)[lang=en] .topbar{grid-template-columns:auto 1fr auto;grid-template-areas:none}
+  html:not(.hdr-fit):not(.hdr-cur)[lang=en] .topbar .brand-wrap,html:not(.hdr-fit):not(.hdr-cur)[lang=en] .topbar .controls,html:not(.hdr-fit):not(.hdr-cur)[lang=en] .topbar .coin-tabs{grid-area:auto}
+  html:not(.hdr-fit):not(.hdr-cur)[lang=en] .topbar .coin-tabs{justify-self:center}
+  html:not(.hdr-fit):not(.hdr-cur)[lang=en] .topbar .coin-tabs button{flex:none}
+}
+/* 作者徽章移到标题下方（stack2）的宽度区间 */
+@media (min-width:641px) and (max-width:865px){html:not(.hdr-fit):lang(zh) .topbar .brand-wrap{flex-direction:column;align-items:flex-start;gap:7px}html:not(.hdr-fit):lang(zh) .topbar .by-badge{padding:4px 10px;margin-left:50px}}
+@media (min-width:641px) and (max-width:1015px){html:not(.hdr-fit)[lang=en] .topbar .brand-wrap{flex-direction:column;align-items:flex-start;gap:7px}html:not(.hdr-fit)[lang=en] .topbar .by-badge{padding:4px 10px;margin-left:50px}}
+@media (min-width:1101px) and (max-width:1205px){html:not(.hdr-fit)[lang=en] .topbar .brand-wrap{flex-direction:column;align-items:flex-start;gap:7px}html:not(.hdr-fit)[lang=en] .topbar .by-badge{padding:4px 10px;margin-left:50px}}
 
+/* 小屏（≤374px）：战力标签一行放不下（英文「Red power」的 S 旗会超出卡片），改成三列网格并略微收紧间距、旗帜和字号 */
+@media (max-width:374px){
+  .power-labels{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:4px;font-size:12px}
+  .power-labels .state{justify-self:center}
+  .power-labels .c-red.pl.pr{justify-self:end}
+  .pl{gap:3px}
+  .pl-flag{width:18px;height:18px;font-size:11px}
+  .state{padding:4px 6px;font-size:11px}
+  .pl b{font-size:16px}
+}
