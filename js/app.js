@@ -1,10 +1,10 @@
-import { FeedManager, SOURCES, fetchMiniTickers, fetchBinance1s, fetchBinanceAggTrades, fetchBinanceLastAggId, fetchOkxTrades, fetchCoinbaseTrades, OKX_TRADE_PAGES, CB_TRADE_PAGES } from './feeds.js?v=73b078a4';
-import { ls as store } from './store.js?v=73b078a4';
-import { PRESET, universe, loadUniverse, loadTickers, fetchQuoteVolume, fetchExchangeVolumes, thresholdsFor, search as searchCoins, topByVolume, recents, pushRecent, favorites, toggleFav, primarySource } from './markets.js?v=73b078a4';
-import { Battle } from './battle.js?v=73b078a4';
-import { t as T, lang, setLang, onLang, applyI18n, fmtUsd, fmtShort, fmtNum, escH } from './i18n.js?v=73b078a4';
-import { AudioController } from './music.js?v=73b078a4';
-import { initChat } from './chat.js?v=73b078a4';
+import { FeedManager, SOURCES, fetchMiniTickers, fetchBinance1s, fetchBinanceAggTrades, fetchBinanceLastAggId, fetchOkxTrades, fetchCoinbaseTrades, OKX_TRADE_PAGES, CB_TRADE_PAGES } from './feeds.js?v=b2959499';
+import { ls as store } from './store.js?v=b2959499';
+import { PRESET, universe, loadUniverse, loadTickers, fetchQuoteVolume, fetchExchangeVolumes, thresholdsFor, search as searchCoins, topByVolume, recents, pushRecent, favorites, toggleFav, primarySource } from './markets.js?v=b2959499';
+import { Battle } from './battle.js?v=b2959499';
+import { t as T, lang, setLang, onLang, applyI18n, fmtUsd, fmtShort, fmtNum, escH } from './i18n.js?v=b2959499';
+import { AudioController } from './music.js?v=b2959499';
+import { initChat } from './chat.js?v=b2959499';
 
 const $ = (id) => document.getElementById(id);
 const pad = (n) => String(n).padStart(2, '0');
@@ -31,7 +31,7 @@ let introKey = ['introGather'];
 function introStep(pct, key, ...a) { if (introDone) return; introBar.style.width = pct + '%'; if (key) { introKey = [key, ...a]; introMsg.textContent = T(key, ...a); } }
 function finishIntro() {
   if (introDone) return;
-  const wait = Math.max(0, 1900 - (performance.now() - introStart));
+  const wait = Math.max(0, 1250 - (performance.now() - introStart)); // 开场动画约 1.2 秒内播完，不再至少停 1.9 秒
   introStep(100, 'introStart');
   introDone = true;
   setTimeout(() => {
@@ -39,11 +39,11 @@ function finishIntro() {
     if (!audio.locked) return closeIntro(); // 配乐已在响（或用户关了声音）→ 不提示、直接进入
     intro.classList.add('ready', 'want-sound'); // 浏览器拦住了自动播放：提示点一下即可开配乐
     introKey = ['introClick']; introMsg.textContent = T('introClick');
-  }, wait + 350);
+  }, wait + 200);
 }
 function closeIntro() {
   if (!intro.isConnected || intro.classList.contains('done')) return;
-  intro.classList.add('done'); setTimeout(() => intro.remove(), 900);
+  intro.classList.add('done'); setTimeout(() => intro.remove(), 600); // 与 .45s 淡出一致
   if (pendingSearch != null) { const q = pendingSearch; pendingSearch = null; setTimeout(() => openSearch(q), 400); }
 }
 introStep(15, 'introGather');
