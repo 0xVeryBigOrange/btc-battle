@@ -1,5 +1,5 @@
 // 中英文切换：?lang=zh|en > localStorage > 浏览器语言（zh* → 中文，其它 → 英文）
-import { ls as store } from './store.js?v=25b96b0e';
+import { ls as store } from './store.js?v=73b078a4';
 const KEY = 'cw_lang';
 export const escH = (x) => String(x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function detect() {
@@ -59,7 +59,7 @@ const D = {
     introGather: '集结部队中…', introConn: (l) => `连接战场情报 · ${l}…`, introScout: '侦察敌情中…', introReady: '部队就位',
     introStart: '⚔️ 战斗开始！', introClick: '战鼓已备好 · 点击开战',
     introMusic: '点一下即可开启配乐',
-    home: 'Crypto War 首页', wmCn: '多空战场', byTitle: '关注作者 大橙子 @0xVeryBigOrange', byName: '大橙子',
+    home: 'Crypto War 多空战场 LIVE · 首页', wmCn: '多空战场', byTitle: '关注作者 大橙子 @0xVeryBigOrange', byName: '大橙子',
     connecting: '连接中…', source: '数据源', auto: '自动', music: '♪ 配乐',
     liqTag: '低流动性', liqGo: (ex) => `切到 ${ex}`, liqAria: (ex) => `当前交易所 24 小时成交额较低，切换到成交额更高的 ${ex}`,
     audioTitle: '战争配乐 / 音效', audioAria: '战争配乐与音效', apTitle: '⚔️ 战争配乐 <small>随实时战况变化</small>',
@@ -123,7 +123,7 @@ const D = {
     introGather: 'Mustering the troops…', introConn: (l) => `Connecting to ${l}…`, introScout: 'Scouting the enemy…', introReady: 'Troops in position',
     introStart: '⚔️ Battle begins!', introClick: 'War drums ready · click to fight',
     introMusic: 'One tap turns the music on',
-    home: 'Crypto War home', wmCn: 'Bulls vs Bears', byTitle: 'Follow the creator 大橙子 (Big Orange) @0xVeryBigOrange', byName: '大橙子 · Big Orange',
+    home: 'Crypto War Bulls vs Bears LIVE · home', wmCn: 'Bulls vs Bears', byTitle: 'Follow the creator 大橙子 (Big Orange) @0xVeryBigOrange', byName: '大橙子 · Big Orange',
     connecting: 'Connecting…', source: 'Data source', auto: 'Auto', music: '♪ Music',
     liqTag: 'Low liquidity', liqGo: (ex) => `Switch to ${ex}`, liqAria: (ex) => `This exchange has low 24h volume. Switch to ${ex}, which has more volume`,
     audioTitle: 'War music / SFX', audioAria: 'War music and sound effects', apTitle: '⚔️ War music <small>follows the live battle</small>',

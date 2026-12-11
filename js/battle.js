@@ -1,6 +1,6 @@
 // 战场动画：Canvas 2D，蓝军（多）在左，红军（空）在右
-import { t as tr, fmtUsd } from './i18n.js?v=25b96b0e';
-import { makeUnitSprites, drawStandard, Fortress, UNIT } from './units.js?v=25b96b0e';
+import { t as tr, fmtUsd } from './i18n.js?v=73b078a4';
+import { makeUnitSprites, drawStandard, Fortress, UNIT } from './units.js?v=73b078a4';
 const TAU = Math.PI * 2;
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -81,6 +81,9 @@ export class Battle {
     this._rzQ = 0; const rz = () => { if (!this._rzQ) this._rzQ = requestAnimationFrame(() => { this._rzQ = 0; this.resize(); }); };
     window.addEventListener('resize', rz);
     if (window.ResizeObserver) new ResizeObserver(rz).observe(canvas);
+    // 战场画布滚出视口（手机上往下看大单 / 评论时）就不重画，状态照常更新（大单警报音、士兵推进不受影响），回到视口立即接着画
+    this.onScreen = true;
+    if (typeof IntersectionObserver === 'function') new IntersectionObserver((es) => { this.onScreen = es[es.length - 1].isIntersecting; }).observe(canvas);
     this._watchDpr = () => { // 窗口拖到另一块屏幕（像素比变了但不一定触发 resize）
       if (typeof matchMedia !== 'function') return;
       const mq = matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`);
@@ -331,7 +334,7 @@ export class Battle {
     let last = performance.now();
     const loop = (now) => {
       const raw = now - last, dt = Math.min(raw / 1000, 0.05); last = now;
-      if (this.W) { this.update(dt); this.draw(); this._fps(raw); }
+      if (this.W) { this.update(dt); if (this.onScreen) { this.draw(); this._fps(raw); } }
       requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);

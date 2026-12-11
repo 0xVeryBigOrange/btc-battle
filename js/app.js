@@ -1,10 +1,10 @@
-import { FeedManager, SOURCES, fetchMiniTickers, fetchBinance1s, fetchBinanceAggTrades, fetchBinanceLastAggId, fetchOkxTrades, fetchCoinbaseTrades, OKX_TRADE_PAGES, CB_TRADE_PAGES } from './feeds.js?v=25b96b0e';
-import { ls as store } from './store.js?v=25b96b0e';
-import { PRESET, universe, loadUniverse, loadTickers, fetchQuoteVolume, fetchExchangeVolumes, thresholdsFor, search as searchCoins, topByVolume, recents, pushRecent, favorites, toggleFav, primarySource } from './markets.js?v=25b96b0e';
-import { Battle } from './battle.js?v=25b96b0e';
-import { t as T, lang, setLang, onLang, applyI18n, fmtUsd, fmtShort, fmtNum, escH } from './i18n.js?v=25b96b0e';
-import { AudioController } from './music.js?v=25b96b0e';
-import { initChat } from './chat.js?v=25b96b0e';
+import { FeedManager, SOURCES, fetchMiniTickers, fetchBinance1s, fetchBinanceAggTrades, fetchBinanceLastAggId, fetchOkxTrades, fetchCoinbaseTrades, OKX_TRADE_PAGES, CB_TRADE_PAGES } from './feeds.js?v=73b078a4';
+import { ls as store } from './store.js?v=73b078a4';
+import { PRESET, universe, loadUniverse, loadTickers, fetchQuoteVolume, fetchExchangeVolumes, thresholdsFor, search as searchCoins, topByVolume, recents, pushRecent, favorites, toggleFav, primarySource } from './markets.js?v=73b078a4';
+import { Battle } from './battle.js?v=73b078a4';
+import { t as T, lang, setLang, onLang, applyI18n, fmtUsd, fmtShort, fmtNum, escH } from './i18n.js?v=73b078a4';
+import { AudioController } from './music.js?v=73b078a4';
+import { initChat } from './chat.js?v=73b078a4';
 
 const $ = (id) => document.getElementById(id);
 const pad = (n) => String(n).padStart(2, '0');
@@ -580,11 +580,23 @@ function computeDepth() {
 }
 
 // ---------- 小图表 ----------
+// 画布尺寸用 ResizeObserver 记下来：每 400ms 刷新时不再 getBoundingClientRect（刚改完一堆文字后读尺寸会强制同步重排）
+// 不在视口内的小图表不画（手机上大多数时候在屏幕外），滚到附近时下一次刷新（≤0.4 秒）就补画
+const cvSize = new Map(), cvOn = new Map();
+const cvRO = typeof ResizeObserver === 'function' ? new ResizeObserver((es) => { for (const e of es) cvSize.set(e.target, [e.contentRect.width, e.contentRect.height]); }) : null;
+const cvIO = typeof IntersectionObserver === 'function' ? new IntersectionObserver((es) => { for (const e of es) cvOn.set(e.target, e.isIntersecting); }, { rootMargin: '150px 0px' }) : null;
+const chartOn = (id) => cvOn.get($(id)) !== false;
 function prepCanvas(cv) {
-  const r = cv.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2);
-  if (cv.width !== Math.round(r.width * dpr) || cv.height !== Math.round(r.height * dpr)) { cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); }
-  const x = cv.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, r.width, r.height);
-  return [x, r.width, r.height];
+  let sz = cvSize.get(cv);
+  if (!sz) {
+    const r = cv.getBoundingClientRect(); sz = [r.width, r.height];
+    if (cvRO) { cvSize.set(cv, sz); cvRO.observe(cv); }
+    if (cvIO && !cvOn.has(cv)) { cvOn.set(cv, true); cvIO.observe(cv); }
+  }
+  const [w, h] = sz, dpr = Math.min(devicePixelRatio || 1, 2);
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  const x = cv.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, w, h);
+  return [x, w, h];
 }
 function drawFlow() {
   const [x, W, H] = prepCanvas($('flowChart'));
@@ -672,7 +684,7 @@ function refresh() {
     setRatio('bk1', d.b1, d.a1, 'bid', 'ask', T('bid') + '\u00a0' + fmtUsd(d.b1), T('ask') + '\u00a0' + fmtUsd(d.a1), cv(0.0099));
     $('bb').textContent = fmtP(d.bb); $('ba').textContent = fmtP(d.ba); $('spr').textContent = fmtP(d.ba - d.bb); // 按该币价格精度（PEPE 等低价币不再显示 0.00）
   }
-  if (!document.hidden) { drawDepth(d); drawFlow(); } // 后台标签页不画小图表
+  if (!document.hidden) { if (chartOn('depthChart')) drawDepth(d); if (chartOn('flowChart')) drawFlow(); } // 后台标签页 / 滚出视口时不画小图表
 
   // ===== 战力模型（全部来自实时行情，无随机）=====
   // 价格涨跌占 50%：10 秒 25% + 1 分钟 25%；吃单 30%；挂单 20%
