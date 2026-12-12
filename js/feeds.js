@@ -1,6 +1,6 @@
 // 行情数据层：Binance / OKX / Coinbase 公共 WebSocket（无需 API Key），自动故障切换
 // 输出统一事件：trade / ticker / book / status
-import { fetchJson, binFetch, binCanSpend, binBlockedFor, binMainBlocked, binMarkMain, binRestHosts } from './net.js?v=1209cf3b';
+import { fetchJson, binFetch, binCanSpend, binBlockedFor, binMainBlocked, binMarkMain, binRestHosts } from './net.js?v=6775962b';
 
 
 export const SOURCES = {
@@ -116,6 +116,17 @@ function connectOKX(h, m) {
   const book = new OrderBook();
   let closed = false, pingT, bookT;
   const ws = new WebSocket('wss://ws.okx.com/ws/v5/public');
+  // books5（前 5 档，有变化时每 100ms 推送）覆盖到 REST 整本盘口的最前端：买一/卖一、价差和近价深度实时更新，
+  // 不再要等 2.5 秒一次的 REST 轮询（以前最新价常常跑到显示的买一/卖一之外）。远端档位仍由 REST 补齐
+  let top = null;
+  function applyTop(t) {
+    const bids = t.bids || [], asks = t.asks || [];
+    if (bids.length) { const lo = +bids[bids.length - 1][0]; for (const p of book.bids.keys()) if (p >= lo) book.bids.delete(p); }
+    if (asks.length) { const hi = +asks[asks.length - 1][0]; for (const p of book.asks.keys()) if (p <= hi) book.asks.delete(p); }
+    for (const [p, q] of bids) book.set('bid', +p, +q);
+    for (const [p, q] of asks) book.set('ask', +p, +q);
+    book.prune();
+  }
   async function pollBook() {
     if (document.hidden && book.ready) return; // 后台标签页暂停轮询（看不到盘口，省请求）
     try {
@@ -125,12 +136,13 @@ function connectOKX(h, m) {
       book.clear();
       for (const [p, q] of d.bids) book.set('bid', +p, +q);
       for (const [p, q] of d.asks) book.set('ask', +p, +q);
+      if (top && +top.ts > +d.ts) applyTop(top); // REST 快照比最近一次 books5 旧 → 前 5 档以 books5 为准
       book.ready = true; h.onBook(book);
     } catch (e) { h.onLog && h.onLog('OKX 深度获取失败: ' + e.message); }
   }
   ws.onopen = () => {
     ws.send(JSON.stringify({ op: 'subscribe', args: [
-      { channel: 'trades', instId: I }, { channel: 'tickers', instId: I }] }));
+      { channel: 'trades', instId: I }, { channel: 'tickers', instId: I }, { channel: 'books5', instId: I }] }));
     pingT = setInterval(() => ws.readyState === 1 && ws.send('ping'), 20000);
     h.onOpen(); pollBook(); bookT = setInterval(pollBook, 2500);
   };
@@ -143,6 +155,9 @@ function connectOKX(h, m) {
     } else if (m.arg.channel === 'tickers') {
       const t = m.data[0];
       h.onTicker({ last: +t.last, open24h: +t.open24h, high24h: +t.high24h, low24h: +t.low24h, vol24h: +t.vol24h, qv: +t.volCcy24h });
+    } else if (m.arg.channel === 'books5') {
+      top = m.data[0];
+      if (book.ready) { applyTop(top); h.onBook(book); }
     }
   };
   ws.onerror = () => {};
