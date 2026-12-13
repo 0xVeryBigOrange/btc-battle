@@ -1,10 +1,10 @@
-import { FeedManager, SOURCES, fetchMiniTickers, fetchBinance1s, fetchBinanceAggTrades, fetchBinanceLastAggId, fetchOkxTrades, fetchCoinbaseTrades, OKX_TRADE_PAGES, CB_TRADE_PAGES } from './feeds.js?v=6775962b';
-import { ls as store } from './store.js?v=6775962b';
-import { PRESET, universe, loadUniverse, loadTickers, fetchQuoteVolume, fetchExchangeVolumes, thresholdsFor, search as searchCoins, topByVolume, recents, pushRecent, favorites, toggleFav, primarySource } from './markets.js?v=6775962b';
-import { Battle } from './battle.js?v=6775962b';
-import { t as T, lang, setLang, onLang, applyI18n, fmtUsd, fmtShort, fmtNum, escH } from './i18n.js?v=6775962b';
-import { AudioController } from './music.js?v=6775962b';
-import { initChat } from './chat.js?v=6775962b';
+import { FeedManager, SOURCES, fetchMiniTickers, fetchBinance1s, fetchBinanceAggTrades, fetchBinanceLastAggId, fetchOkxTrades, fetchCoinbaseTrades, OKX_TRADE_PAGES, CB_TRADE_PAGES } from './feeds.js?v=8a32b4dc';
+import { ls as store } from './store.js?v=8a32b4dc';
+import { PRESET, universe, loadUniverse, loadTickers, fetchQuoteVolume, fetchExchangeVolumes, thresholdsFor, search as searchCoins, topByVolume, recents, pushRecent, favorites, toggleFav, primarySource } from './markets.js?v=8a32b4dc';
+import { Battle } from './battle.js?v=8a32b4dc';
+import { t as T, lang, setLang, onLang, applyI18n, fmtUsd, fmtShort, fmtNum, escH } from './i18n.js?v=8a32b4dc';
+import { AudioController } from './music.js?v=8a32b4dc';
+import { initChat } from './chat.js?v=8a32b4dc';
 
 const $ = (id) => document.getElementById(id);
 const pad = (n) => String(n).padStart(2, '0');
@@ -654,6 +654,9 @@ function showBanner(html, cls, ms = 2200, force = false) {
   const now = Date.now(); if (!force && now < bannerBusyUntil) return;
   bannerBusyUntil = now + ms;
   banner.innerHTML = html; banner.className = 'banner ' + cls;
+  // 横幅不换行：窄屏（英文长句 / 未找到币种的提示）比战场卡片还宽时整体等比缩小，不再被卡片边缘裁掉
+  const bw = banner.offsetWidth, pw = (banner.offsetParent || banner.parentElement).clientWidth - 16;
+  banner.style.setProperty('--fit', bw > pw && pw > 0 ? (pw / bw).toFixed(3) : 1);
   void banner.offsetWidth; banner.classList.add('show');
   clearTimeout(bannerT); bannerT = setTimeout(() => banner.classList.remove('show'), ms);
 }
