@@ -1,6 +1,6 @@
 // 行情数据层：Binance / OKX / Coinbase 公共 WebSocket（无需 API Key），自动故障切换
 // 输出统一事件：trade / ticker / book / status
-import { fetchJson, binFetch, binCanSpend, binBlockedFor, binMainBlocked, binMarkMain, binRestHosts } from './net.js?v=b6ad8765';
+import { fetchJson, binFetch, binCanSpend, binBlockedFor, binMainBlocked, binMarkMain, binRestHosts } from './net.js?v=159ac712';
 
 
 export const SOURCES = {
@@ -91,6 +91,8 @@ function connectBinance(h, hostIdx, m) {
     let m; try { m = JSON.parse(e.data); } catch { return; }
     const s = m && m.stream, d = m && m.data;
     if (!d || typeof s !== 'string') return;
+    // 服务器即将维护下线（!serverShutdown，T = 计划断开时间）→ 马上换一条新连接，不等被踢下线再走“断开 → 退避重连”
+    if (s === '!serverShutdown' || d.e === 'serverShutdown') { h.onRenew && h.onRenew('serverShutdown'); return; }
     if (s.endsWith('@aggTrade')) {
       h.onTrade({ price: +d.p, qty: +d.q, side: d.m ? 'sell' : 'buy', ts: d.T, id: d.a });
     } else if (s.endsWith('@depth@100ms')) {
@@ -107,7 +109,9 @@ function connectBinance(h, hostIdx, m) {
   const resync = () => { if (!closed && !syncing && ws.readyState === 1 && !document.hidden && Date.now() - lastSnap >= 100000) { lastU = null; snapshot(); } };
   resyncTimer = setInterval(resync, 120000);
   document.addEventListener('visibilitychange', resync);
-  return { close() { closed = true; clearInterval(resyncTimer); document.removeEventListener('visibilitychange', resync); try { ws.close(); } catch {} }, book };
+  // 单条连接最长 24 小时，到点会被服务器断开 → 23 小时 50 分主动换新连接
+  const renewTimer = setTimeout(() => { if (!closed) h.onRenew && h.onRenew('24h'); }, (23 * 60 + 50) * 60000);
+  return { close() { closed = true; clearInterval(resyncTimer); clearTimeout(renewTimer); document.removeEventListener('visibilitychange', resync); try { ws.close(); } catch {} }, book };
 }
 
 // ---------------- OKX ----------------
@@ -247,6 +251,8 @@ export class FeedManager {
     const hh = {
       onOpen: guard(() => this.h.onStatus('open', label, src)),
       onClose: guard(() => this._fail('eClosed')),
+      // 交易所预告断开（维护 / 24 小时上限）：直接重连同一线路，不显示“断开”、不计失败次数、不触发切换交易所
+      onRenew: guard((why) => { console.info(`${label} 预告断开（${why}），提前换新连接`); this._connect(); }),
       onTrade: guard((t) => { this._alive(label, src); this.h.onTrade(t, src); }),
       onTicker: guard((t) => { this._alive(label, src); this.h.onTicker(t, src); }),
       onBook: guard((b) => { this._alive(label, src); this.h.onBook(b, src); }), // 冷门币可能很久没成交，盘口更新也算“在线”
