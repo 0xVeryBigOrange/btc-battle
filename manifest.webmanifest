@@ -1,7 +1,7 @@
 {
   "name": "Crypto War · 多空战场",
   "short_name": "Crypto War",
-  "description": "900+ 币种实时多空对决：蓝军(多) vs 红军(空)。Live crypto bulls vs bears battle.",
+  "description": "650+ 币种实时多空对决：蓝军(多) vs 红军(空)。Live crypto bulls vs bears battle.",
   "id": "/btc-battle/",
   "start_url": "./",
   "scope": "./",
