@@ -1,5 +1,5 @@
 // 中英文切换：?lang=zh|en > localStorage > 浏览器语言（zh* → 中文，其它 → 英文）
-import { ls as store } from './store.js?v=aee1fbc3';
+import { ls as store } from './store.js?v=e0446deb';
 const KEY = 'cw_lang';
 export const escH = (x) => String(x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function detect() {
@@ -193,5 +193,5 @@ export function applyI18n(root = document) {
   meta('meta[name="twitter:description"]', 'content', t('twDesc'));
   meta('meta[property="og:locale"]', 'content', lang === 'zh' ? 'zh_CN' : 'en_US');
   meta('meta[property="og:locale:alternate"]', 'content', lang === 'zh' ? 'en_US' : 'zh_CN');
-  document.querySelectorAll('[data-lang]').forEach(b => b.classList.toggle('on', b.dataset.lang === lang));
+  document.querySelectorAll('[data-lang]').forEach(b => { const on = b.dataset.lang === lang; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
 }

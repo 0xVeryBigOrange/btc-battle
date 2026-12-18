@@ -1,10 +1,10 @@
-import { FeedManager, SOURCES, fetchMiniTickers, fetchBinance1s, fetchBinanceAggTrades, fetchBinanceLastAggId, fetchOkxTrades, fetchCoinbaseTrades, OKX_TRADE_PAGES, CB_TRADE_PAGES } from './feeds.js?v=aee1fbc3';
-import { ls as store } from './store.js?v=aee1fbc3';
-import { PRESET, universe, loadUniverse, loadTickers, fetchQuoteVolume, fetchExchangeVolumes, thresholdsFor, search as searchCoins, topByVolume, recents, pushRecent, favorites, toggleFav, primarySource } from './markets.js?v=aee1fbc3';
-import { Battle } from './battle.js?v=aee1fbc3';
-import { t as T, lang, setLang, onLang, applyI18n, fmtUsd, fmtShort, fmtNum, escH } from './i18n.js?v=aee1fbc3';
-import { AudioController } from './music.js?v=aee1fbc3';
-import { initChat } from './chat.js?v=aee1fbc3';
+import { FeedManager, SOURCES, fetchMiniTickers, fetchBinance1s, fetchBinanceAggTrades, fetchBinanceLastAggId, fetchOkxTrades, fetchCoinbaseTrades, OKX_TRADE_PAGES, CB_TRADE_PAGES } from './feeds.js?v=e0446deb';
+import { ls as store } from './store.js?v=e0446deb';
+import { PRESET, universe, loadUniverse, loadTickers, fetchQuoteVolume, fetchExchangeVolumes, thresholdsFor, search as searchCoins, topByVolume, recents, pushRecent, favorites, toggleFav, primarySource } from './markets.js?v=e0446deb';
+import { Battle } from './battle.js?v=e0446deb';
+import { t as T, lang, setLang, onLang, applyI18n, fmtUsd, fmtShort, fmtNum, escH } from './i18n.js?v=e0446deb';
+import { AudioController } from './music.js?v=e0446deb';
+import { initChat } from './chat.js?v=e0446deb';
 
 const $ = (id) => document.getElementById(id);
 const pad = (n) => String(n).padStart(2, '0');
@@ -394,10 +394,10 @@ function moveInd() {
 function renderChips() {
   const saved = +store.getItem('cw_th_' + coin);
   S.threshold = cfg().chips.includes(saved) ? saved : cfg().defChip;
-  $('chips').innerHTML = cfg().chips.map(v => `<button data-v="${v}" class="${v === S.threshold ? 'on' : ''}">${wan(v)}</button>`).join('');
+  $('chips').innerHTML = cfg().chips.map(v => `<button type="button" data-v="${v}" class="${v === S.threshold ? 'on' : ''}" aria-pressed="${v === S.threshold}">${wan(v)}</button>`).join('');
   for (const b of document.querySelectorAll('#chips button')) b.onclick = () => {
     S.threshold = +b.dataset.v; store.setItem('cw_th_' + coin, S.threshold);
-    document.querySelectorAll('#chips button').forEach(x => x.classList.toggle('on', x === b));
+    document.querySelectorAll('#chips button').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); });
     renderTrades();
   };
   const th = cfg().th;
@@ -530,7 +530,9 @@ function updateMeta() {
   if (S.hi) { $('hi').textContent = fmtP(S.hi); $('lo').textContent = fmtP(S.lo); $('vol').textContent = (S.vol >= 1e6 ? fmtNum(S.vol) : Math.round(S.vol).toLocaleString()) + ' ' + M.base; }
 }
 setInterval(updateMeta, 1000);
-setInterval(() => { $('tps').textContent = T('tps', S.tradesThisSec); S.tradesThisSec = 0;
+let lastTps = 0;
+$('tps').textContent = T('tps', 0);
+setInterval(() => { lastTps = S.tradesThisSec; $('tps').textContent = T('tps', lastTps); S.tradesThisSec = 0;
   if ($('trades').querySelector('.empty')) renderTrades(); else tradesNote(); // 提示里的分钟数随时间更新
 }, 1000);
 
@@ -916,7 +918,7 @@ setInterval(() => { if (document.hidden) return; const sig = $('statusText').tex
 // ---------- 语言切换 ----------
 document.querySelectorAll('[data-lang]').forEach(b => b.onclick = (e) => { e.stopPropagation(); setLang(b.dataset.lang); });
 onLang(() => {
-  renderChips(); renderTrades(); statusText(); updateLiqHint(); updateMusicInd(); refresh(); if (!sPop.hidden) renderSearch();
+  renderChips(); renderTrades(); statusText(); updateLiqHint(); updateMusicInd(); $('tps').textContent = T('tps', lastTps); refresh(); if (!sPop.hidden) renderSearch();
   if (intro.isConnected) introMsg.textContent = T(...introKey);
   updateTitle(true);
   requestAnimationFrame(fitHeader);

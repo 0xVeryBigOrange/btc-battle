@@ -1,7 +1,7 @@
 // 匿名喊单评论区 + 弹幕：Supabase REST（读/写）+ Realtime WebSocket（postgres_changes INSERT），不依赖 SDK
-import { ls as store, ss as sessStore } from './store.js?v=aee1fbc3';
+import { ls as store, ss as sessStore } from './store.js?v=e0446deb';
 // 只使用公开的 publishable key；表开启 RLS，匿名只能读和发，数据库端限流（同 IP 3 秒 1 条 / 每分钟 10 条）
-import { t as T, onLang, lang as _lang } from './i18n.js?v=aee1fbc3';
+import { t as T, onLang, lang as _lang } from './i18n.js?v=e0446deb';
 
 const SB_URL = 'https://gtdvykkdvpzsnhlqlgun.supabase.co';
 const SB_KEY = 'sb_publishable_i5XDXdgwAMTA0PHFCWTeew_qDAv9-pU';
@@ -192,7 +192,7 @@ export function initChat({ getCoin, battleHost }) {
       add(rows, { danmaku: !first, fromRest: true });
       if (first) requestAnimationFrame(() => list.setAttribute('aria-busy', 'false'));
       if (first) { // 开场把最近 20 条错开飘一遍
-        rows.slice(-REPLAY).forEach((c, i) => setTimeout(() => dm.push(c, { mine: mine.has(c.id), tag: tagFor(c) }), 2500 + i * 700));
+        [...items.values()].slice(-REPLAY).forEach((c, i) => setTimeout(() => dm.push(c, { mine: mine.has(c.id), tag: tagFor(c) }), 2500 + i * 700));
       }
       if (state !== 'live') setState(ws && ws.readyState === 1 ? 'live' : 'reconnect');
       return true;
@@ -224,7 +224,6 @@ export function initChat({ getCoin, battleHost }) {
       if (m.event === 'phx_reply' && m.payload && m.payload.status === 'ok' && m.payload.response && m.payload.response.postgres_changes) {
         joined = true; backoff = 1000; setState('live'); load(); // 补齐断线期间的留言
       } else if (m.event === 'postgres_changes') {
-        const r = m.payload && m.payload.data && m.payload.data.record;
         // 只接受服务器推送的 public.comments INSERT；广播(broadcast)等其它事件一律忽略，字段再校验一遍
         const d = m.payload && m.payload.data;
         if (d && d.type === 'INSERT' && d.schema === 'public' && d.table === 'comments' && d.record) add([d.record]);
