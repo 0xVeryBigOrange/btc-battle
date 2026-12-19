@@ -1,10 +1,10 @@
-import { FeedManager, SOURCES, fetchMiniTickers, fetchBinance1s, fetchBinanceAggTrades, fetchBinanceLastAggId, fetchOkxTrades, fetchCoinbaseTrades, OKX_TRADE_PAGES, CB_TRADE_PAGES } from './feeds.js?v=e0446deb';
-import { ls as store } from './store.js?v=e0446deb';
-import { PRESET, universe, loadUniverse, loadTickers, fetchQuoteVolume, fetchExchangeVolumes, thresholdsFor, search as searchCoins, topByVolume, recents, pushRecent, favorites, toggleFav, primarySource } from './markets.js?v=e0446deb';
-import { Battle } from './battle.js?v=e0446deb';
-import { t as T, lang, setLang, onLang, applyI18n, fmtUsd, fmtShort, fmtNum, escH } from './i18n.js?v=e0446deb';
-import { AudioController } from './music.js?v=e0446deb';
-import { initChat } from './chat.js?v=e0446deb';
+import { FeedManager, SOURCES, fetchMiniTickers, fetchBinance1s, fetchBinanceAggTrades, fetchBinanceLastAggId, fetchOkxTrades, fetchCoinbaseTrades, OKX_TRADE_PAGES, CB_TRADE_PAGES } from './feeds.js?v=42cfb7be';
+import { ls as store } from './store.js?v=42cfb7be';
+import { PRESET, universe, loadUniverse, loadTickers, fetchQuoteVolume, fetchExchangeVolumes, thresholdsFor, search as searchCoins, topByVolume, recents, pushRecent, favorites, toggleFav, primarySource } from './markets.js?v=42cfb7be';
+import { Battle } from './battle.js?v=42cfb7be';
+import { t as T, lang, setLang, onLang, applyI18n, fmtUsd, fmtShort, fmtNum, escH } from './i18n.js?v=42cfb7be';
+import { AudioController } from './music.js?v=42cfb7be';
+import { initChat } from './chat.js?v=42cfb7be';
 
 const $ = (id) => document.getElementById(id);
 const pad = (n) => String(n).padStart(2, '0');
@@ -797,9 +797,18 @@ if (AP.music || AP.sfx) audio.tryAutoStart().then(updateMusicInd);
 $('introGo').onclick = (e) => { e.stopPropagation(); onGesture(); closeIntro(); };
 intro.addEventListener('click', () => { if (intro.classList.contains('ready')) { onGesture(); closeIntro(); } });
 document.addEventListener('keydown', (e) => { if (intro.isConnected && !intro.classList.contains('done') && intro.classList.contains('ready') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onGesture(); closeIntro(); } }); // 开场移除后不再吞掉 Enter/空格，按钮才能用键盘激活
-mInd.onclick = (e) => { e.stopPropagation(); if (audio.locked) onGesture(); else pop.hidden = !pop.hidden; };
-audioBtn.onclick = (e) => { e.stopPropagation(); pop.hidden = !pop.hidden; };
-document.addEventListener('click', (e) => { if (!pop.hidden && !e.target.closest('.audio-wrap')) pop.hidden = true; });
+function setAudioPop(open) {
+  if (open && !sPop.hidden) closeSearch();
+  pop.hidden = !open; audioBtn.setAttribute('aria-expanded', String(open));
+}
+mInd.onclick = (e) => { e.stopPropagation(); if (audio.locked) onGesture(); else setAudioPop(pop.hidden); };
+audioBtn.onclick = (e) => { e.stopPropagation(); setAudioPop(pop.hidden); };
+document.addEventListener('click', (e) => { if (!pop.hidden && !e.target.closest('.audio-wrap')) setAudioPop(false); });
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !pop.hidden) {
+    e.preventDefault(); const inside = pop.contains(document.activeElement); setAudioPop(false); if (inside) audioBtn.focus();
+  }
+});
 $('musicTog').onchange = (e) => { AP.music = e.target.checked; saveAudio(); };
 $('sfxTog').onchange = (e) => { AP.sfx = e.target.checked; saveAudio(); };
 $('volRange').oninput = (e) => { AP.vol = +e.target.value; saveAudio(); };
@@ -849,6 +858,7 @@ function setAct(i) {
   const el = sList.querySelector(`.sp-row[data-i="${sAct}"]`); if (el) el.scrollIntoView({ block: 'nearest' });
 }
 function openSearch(q = '') {
+  if (!pop.hidden) setAudioPop(false);
   sPop.hidden = false; sIn.setAttribute('aria-expanded', 'true'); $('searchBtn').setAttribute('aria-expanded', 'true'); sIn.value = q; sAct = 0; renderSearch();
   setTimeout(() => sIn.focus(), 0);
   loadUniverse().then(renderSearch).catch(() => {});
