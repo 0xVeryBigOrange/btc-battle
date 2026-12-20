@@ -1,5 +1,5 @@
 // 中英文切换：?lang=zh|en > localStorage > 浏览器语言（zh* → 中文，其它 → 英文）
-import { ls as store } from './store.js?v=42cfb7be';
+import { ls as store } from './store.js?v=a355ebb6';
 const KEY = 'cw_lang';
 export const escH = (x) => String(x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function detect() {
@@ -95,7 +95,7 @@ const D = {
     streak: (b, s, w) => `${b ? '蓝军' : '红军'}已压制 ${s} 秒${w ? ' 🏆' : ''}`,
     mSurgeB: '蓝军总攻', mSurgeR: '红军总攻', mUp: '蓝军上扬', mDown: '红军下压', mTie: '两军对峙',
     notFound: (c) => `🔍 没有找到币种 ${escH(c)}<small>换个代码试试，比如 SOL、DOGE、PEPE</small>`,
-    search: '搜索币种', searchPh: '搜索币种：代码或名称，如 SOL、狗狗币、PEPE', searchKey: '搜索币种 (按 /)',
+    search: '搜索币种', searchPh: '搜索币种：代码或名称，如 SOL、狗狗币、PEPE', searchKey: '搜索币种 (按 /)', searchClose: '关闭搜索',
     sFav: '⭐ 收藏', sRecent: '🕘 最近', sHot: '🔥 热门（24h 成交额）', sLoading: '正在加载币种列表…', sNone: (q) => `没有找到「${q}」`,
     sFoot: (n) => `共 ${n} 个币种 · Binance / OKX / Coinbase 现货 · ↑↓ 选择 · Enter 打开 · Shift+Enter 收藏 · Esc 关闭`, sFavT: '收藏 / 取消收藏', sFavOn: '已收藏', sVol: '额',
     mLocked: '🔊 点击开启战歌', mOff: '配乐已关', mSfx: '💥 音效', crit: '暴击 ',
@@ -159,7 +159,7 @@ const D = {
     streak: (b, s, w) => `${b ? 'Blue' : 'Red'} dominating for ${s}s${w ? ' 🏆' : ''}`,
     mSurgeB: 'Blue charge', mSurgeR: 'Red charge', mUp: 'Blue rising', mDown: 'Red pressing', mTie: 'Standoff',
     notFound: (c) => `🔍 Coin ${escH(c)} not found<small>Try a ticker like SOL, DOGE or PEPE</small>`,
-    search: 'Search coins', searchPh: 'Search coins: ticker or name, e.g. SOL, dogecoin, PEPE', searchKey: 'Search coins (press /)',
+    search: 'Search coins', searchPh: 'Search coins: ticker or name, e.g. SOL, dogecoin, PEPE', searchKey: 'Search coins (press /)', searchClose: 'Close search',
     sFav: '⭐ Favorites', sRecent: '🕘 Recent', sHot: '🔥 Top by 24h volume', sLoading: 'Loading coin list…', sNone: (q) => `No coins match “${q}”`,
     sFoot: (n) => `${n} coins · Binance / OKX / Coinbase spot · ↑↓ select · Enter open · Shift+Enter favorite · Esc close`, sFavT: 'Add / remove favorite', sFavOn: 'favorite', sVol: 'Vol',
     mLocked: '🔊 Tap to start war music', mOff: 'Music off', mSfx: '💥 SFX', crit: 'CRIT ',

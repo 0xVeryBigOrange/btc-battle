@@ -1,10 +1,10 @@
-import { FeedManager, SOURCES, fetchMiniTickers, fetchBinance1s, fetchBinanceAggTrades, fetchBinanceLastAggId, fetchOkxTrades, fetchCoinbaseTrades, OKX_TRADE_PAGES, CB_TRADE_PAGES } from './feeds.js?v=42cfb7be';
-import { ls as store } from './store.js?v=42cfb7be';
-import { PRESET, universe, loadUniverse, loadTickers, fetchQuoteVolume, fetchExchangeVolumes, thresholdsFor, search as searchCoins, topByVolume, recents, pushRecent, favorites, toggleFav, primarySource } from './markets.js?v=42cfb7be';
-import { Battle } from './battle.js?v=42cfb7be';
-import { t as T, lang, setLang, onLang, applyI18n, fmtUsd, fmtShort, fmtNum, escH } from './i18n.js?v=42cfb7be';
-import { AudioController } from './music.js?v=42cfb7be';
-import { initChat } from './chat.js?v=42cfb7be';
+import { FeedManager, SOURCES, fetchMiniTickers, fetchBinance1s, fetchBinanceAggTrades, fetchBinanceLastAggId, fetchOkxTrades, fetchCoinbaseTrades, OKX_TRADE_PAGES, CB_TRADE_PAGES } from './feeds.js?v=a355ebb6';
+import { ls as store } from './store.js?v=a355ebb6';
+import { PRESET, universe, loadUniverse, loadTickers, fetchQuoteVolume, fetchExchangeVolumes, thresholdsFor, search as searchCoins, topByVolume, recents, pushRecent, favorites, toggleFav, primarySource } from './markets.js?v=a355ebb6';
+import { Battle } from './battle.js?v=a355ebb6';
+import { t as T, lang, setLang, onLang, applyI18n, fmtUsd, fmtShort, fmtNum, escH } from './i18n.js?v=a355ebb6';
+import { AudioController } from './music.js?v=a355ebb6';
+import { initChat } from './chat.js?v=a355ebb6';
 
 const $ = (id) => document.getElementById(id);
 const pad = (n) => String(n).padStart(2, '0');
@@ -807,6 +807,8 @@ document.addEventListener('click', (e) => { if (!pop.hidden && !e.target.closest
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && !pop.hidden) {
     e.preventDefault(); const inside = pop.contains(document.activeElement); setAudioPop(false); if (inside) audioBtn.focus();
+  } else if (e.key === 'Escape' && !sPop.hidden) {
+    e.preventDefault(); closeSearch(true);
   }
 });
 $('musicTog').onchange = (e) => { AP.music = e.target.checked; saveAudio(); };
@@ -832,6 +834,7 @@ function rowHtml(m, i) {
     `<span class="sp-px">${px}</span>${ch}<span class="sp-vol">${m.qv ? fmtUsd(m.qv) : '--'}</span></div>`;
 }
 function renderSearch() {
+  sTimer = null;
   const q = sIn.value.trim();
   const byId = (id) => universe.get(id) || PRESET[id];
   let html = ''; sItems = [];
@@ -864,21 +867,24 @@ function openSearch(q = '') {
   loadUniverse().then(renderSearch).catch(() => {});
   loadTickers().then(() => { if (!sPop.hidden) renderSearch(); }).catch(() => {}); // 60 秒内只拉一次
 }
-function closeSearch() { sPop.hidden = true; sIn.setAttribute('aria-expanded', 'false'); $('searchBtn').setAttribute('aria-expanded', 'false'); sIn.blur(); }
+function closeSearch(restoreFocus = false) {
+  const inside = sPop.contains(document.activeElement);
+  sPop.hidden = true; sIn.setAttribute('aria-expanded', 'false'); $('searchBtn').setAttribute('aria-expanded', 'false');
+  if (restoreFocus && inside) $('searchBtn').focus(); else sIn.blur();
+}
 function pick(m) { if (!m) return; closeSearch(); setCoin(m.id); }
 $('searchBtn').onclick = (e) => { e.stopPropagation(); sPop.hidden ? openSearch() : closeSearch(); };
-$('searchClose').onclick = closeSearch;
+$('searchClose').onclick = () => closeSearch(true);
 sIn.addEventListener('input', () => { sAct = 0; clearTimeout(sTimer); sTimer = setTimeout(renderSearch, 60); });
 sIn.addEventListener('keydown', (e) => {
   if (e.key === 'ArrowDown') { e.preventDefault(); setAct(sAct + 1); }
   else if (e.key === 'ArrowUp') { e.preventDefault(); setAct(sAct - 1); }
   else if (e.key === 'Enter' && e.shiftKey) { // Shift+Enter：收藏 / 取消收藏当前选中的币，选中项跟着它走（收藏分组会重排）
-    e.preventDefault(); clearTimeout(sTimer); if (sTimer) { sTimer = null; renderSearch(); }
+    e.preventDefault(); if (sTimer) { clearTimeout(sTimer); renderSearch(); }
     const m = sItems[sAct]; if (!m) return;
     toggleFav(m.id); renderSearch(); const i = sItems.indexOf(m); setAct(i >= 0 ? i : sAct);
   }
-  else if (e.key === 'Enter') { e.preventDefault(); clearTimeout(sTimer); if (sTimer) renderSearch(); pick(sItems[sAct]); }
-  else if (e.key === 'Escape') { e.preventDefault(); closeSearch(); }
+  else if (e.key === 'Enter') { e.preventDefault(); if (sTimer) { clearTimeout(sTimer); renderSearch(); } pick(sItems[sAct]); }
 });
 sList.addEventListener('click', (e) => {
   const f = e.target.closest('[data-fav]');
