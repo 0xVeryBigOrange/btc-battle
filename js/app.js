@@ -1,10 +1,10 @@
-import { FeedManager, SOURCES, fetchMiniTickers, fetchBinance1s, fetchBinanceAggTrades, fetchBinanceLastAggId, fetchOkxTrades, fetchCoinbaseTrades, OKX_TRADE_PAGES, CB_TRADE_PAGES } from './feeds.js?v=a355ebb6';
-import { ls as store } from './store.js?v=a355ebb6';
-import { PRESET, universe, loadUniverse, loadTickers, fetchQuoteVolume, fetchExchangeVolumes, thresholdsFor, search as searchCoins, topByVolume, recents, pushRecent, favorites, toggleFav, primarySource } from './markets.js?v=a355ebb6';
-import { Battle } from './battle.js?v=a355ebb6';
-import { t as T, lang, setLang, onLang, applyI18n, fmtUsd, fmtShort, fmtNum, escH } from './i18n.js?v=a355ebb6';
-import { AudioController } from './music.js?v=a355ebb6';
-import { initChat } from './chat.js?v=a355ebb6';
+import { FeedManager, SOURCES, fetchMiniTickers, fetchBinance1s, fetchBinanceAggTrades, fetchBinanceLastAggId, fetchOkxTrades, fetchCoinbaseTrades, OKX_TRADE_PAGES, CB_TRADE_PAGES } from './feeds.js?v=225bc094';
+import { ls as store } from './store.js?v=225bc094';
+import { PRESET, universe, loadUniverse, loadTickers, fetchQuoteVolume, fetchExchangeVolumes, thresholdsFor, search as searchCoins, topByVolume, recents, pushRecent, favorites, toggleFav, primarySource } from './markets.js?v=225bc094';
+import { Battle } from './battle.js?v=225bc094';
+import { t as T, lang, setLang, onLang, applyI18n, fmtUsd, fmtShort, fmtNum, escH } from './i18n.js?v=225bc094';
+import { AudioController } from './music.js?v=225bc094';
+import { initChat } from './chat.js?v=225bc094';
 
 const $ = (id) => document.getElementById(id);
 const pad = (n) => String(n).padStart(2, '0');
@@ -863,13 +863,15 @@ function setAct(i) {
 function openSearch(q = '') {
   if (!pop.hidden) setAudioPop(false);
   sPop.hidden = false; sIn.setAttribute('aria-expanded', 'true'); $('searchBtn').setAttribute('aria-expanded', 'true'); sIn.value = q; sAct = 0; renderSearch();
-  setTimeout(() => sIn.focus(), 0);
-  loadUniverse().then(renderSearch).catch(() => {});
+  sIn.focus();
+  loadUniverse().then(() => { if (!sPop.hidden) renderSearch(); }).catch(() => {});
   loadTickers().then(() => { if (!sPop.hidden) renderSearch(); }).catch(() => {}); // 60 秒内只拉一次
 }
 function closeSearch(restoreFocus = false) {
+  clearTimeout(sTimer); sTimer = null;
   const inside = sPop.contains(document.activeElement);
   sPop.hidden = true; sIn.setAttribute('aria-expanded', 'false'); $('searchBtn').setAttribute('aria-expanded', 'false');
+  sIn.removeAttribute('aria-activedescendant');
   if (restoreFocus && inside) $('searchBtn').focus(); else sIn.blur();
 }
 function pick(m) { if (!m) return; closeSearch(); setCoin(m.id); }
