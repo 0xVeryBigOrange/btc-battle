@@ -1,10 +1,10 @@
-import { FeedManager, SOURCES, fetchMiniTickers, fetchBinance1s, fetchBinanceAggTrades, fetchBinanceLastAggId, fetchOkxTrades, fetchCoinbaseTrades, OKX_TRADE_PAGES, CB_TRADE_PAGES } from './feeds.js?v=225bc094';
-import { ls as store } from './store.js?v=225bc094';
-import { PRESET, universe, loadUniverse, loadTickers, fetchQuoteVolume, fetchExchangeVolumes, thresholdsFor, search as searchCoins, topByVolume, recents, pushRecent, favorites, toggleFav, primarySource } from './markets.js?v=225bc094';
-import { Battle } from './battle.js?v=225bc094';
-import { t as T, lang, setLang, onLang, applyI18n, fmtUsd, fmtShort, fmtNum, escH } from './i18n.js?v=225bc094';
-import { AudioController } from './music.js?v=225bc094';
-import { initChat } from './chat.js?v=225bc094';
+import { FeedManager, SOURCES, fetchMiniTickers, fetchBinance1s, fetchBinanceAggTrades, fetchBinanceLastAggId, fetchOkxTrades, fetchCoinbaseTrades, OKX_TRADE_PAGES, CB_TRADE_PAGES } from './feeds.js?v=92aa1717';
+import { ls as store } from './store.js?v=92aa1717';
+import { PRESET, universe, loadUniverse, loadTickers, fetchQuoteVolume, fetchExchangeVolumes, thresholdsFor, search as searchCoins, topByVolume, recents, pushRecent, favorites, toggleFav, primarySource } from './markets.js?v=92aa1717';
+import { Battle } from './battle.js?v=92aa1717';
+import { t as T, lang, setLang, onLang, applyI18n, fmtUsd, fmtShort, fmtNum, escH } from './i18n.js?v=92aa1717';
+import { AudioController } from './music.js?v=92aa1717';
+import { initChat } from './chat.js?v=92aa1717';
 
 const $ = (id) => document.getElementById(id);
 const pad = (n) => String(n).padStart(2, '0');
@@ -799,7 +799,7 @@ intro.addEventListener('click', () => { if (intro.classList.contains('ready')) {
 document.addEventListener('keydown', (e) => { if (intro.isConnected && !intro.classList.contains('done') && intro.classList.contains('ready') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onGesture(); closeIntro(); } }); // 开场移除后不再吞掉 Enter/空格，按钮才能用键盘激活
 function setAudioPop(open) {
   if (open && !sPop.hidden) closeSearch();
-  pop.hidden = !open; audioBtn.setAttribute('aria-expanded', String(open));
+  pop.hidden = !open; audioBtn.setAttribute('aria-expanded', String(open)); mInd.setAttribute('aria-expanded', String(open));
 }
 mInd.onclick = (e) => { e.stopPropagation(); if (audio.locked) onGesture(); else setAudioPop(pop.hidden); };
 audioBtn.onclick = (e) => { e.stopPropagation(); setAudioPop(pop.hidden); };
@@ -834,7 +834,7 @@ function rowHtml(m, i) {
     `<span class="sp-px">${px}</span>${ch}<span class="sp-vol">${m.qv ? fmtUsd(m.qv) : '--'}</span></div>`;
 }
 function renderSearch() {
-  sTimer = null;
+  clearTimeout(sTimer); sTimer = null;
   const q = sIn.value.trim();
   const byId = (id) => universe.get(id) || PRESET[id];
   let html = ''; sItems = [];
@@ -879,6 +879,7 @@ $('searchBtn').onclick = (e) => { e.stopPropagation(); sPop.hidden ? openSearch(
 $('searchClose').onclick = () => closeSearch(true);
 sIn.addEventListener('input', () => { sAct = 0; clearTimeout(sTimer); sTimer = setTimeout(renderSearch, 60); });
 sIn.addEventListener('keydown', (e) => {
+  if (e.isComposing || e.keyCode === 229) return;
   if (e.key === 'ArrowDown') { e.preventDefault(); setAct(sAct + 1); }
   else if (e.key === 'ArrowUp') { e.preventDefault(); setAct(sAct - 1); }
   else if (e.key === 'Enter' && e.shiftKey) { // Shift+Enter：收藏 / 取消收藏当前选中的币，选中项跟着它走（收藏分组会重排）
@@ -897,9 +898,11 @@ sList.addEventListener('mousemove', (e) => { const r = e.target.closest('.sp-row
 document.addEventListener('click', (e) => { if (!sPop.hidden && !e.target.closest('#searchPop') && !e.target.closest('#searchBtn')) closeSearch(); });
 document.addEventListener('keydown', (e) => {
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement && document.activeElement.tagName);
-  if ((e.key === '/' && !typing) || ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k')) {
+  const isCmdK = (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k';
+  if ((e.key === '/' && !typing) || isCmdK) {
     if (intro.isConnected && !intro.classList.contains('done')) return;
-    e.preventDefault(); openSearch();
+    e.preventDefault();
+    if (isCmdK && !sPop.hidden) closeSearch(true); else openSearch();
   }
 });
 setTimeout(() => loadUniverse().catch(() => {}), 3000); // 首屏之后再后台预载币种列表（有缓存时瞬间完成；打开搜索时会立即加载）
