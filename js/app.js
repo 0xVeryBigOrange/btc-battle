@@ -1,10 +1,10 @@
-import { FeedManager, SOURCES, fetchMiniTickers, fetchBinance1s, fetchBinanceAggTrades, fetchBinanceLastAggId, fetchOkxTrades, fetchCoinbaseTrades, OKX_TRADE_PAGES, CB_TRADE_PAGES } from './feeds.js?v=92aa1717';
-import { ls as store } from './store.js?v=92aa1717';
-import { PRESET, universe, loadUniverse, loadTickers, fetchQuoteVolume, fetchExchangeVolumes, thresholdsFor, search as searchCoins, topByVolume, recents, pushRecent, favorites, toggleFav, primarySource } from './markets.js?v=92aa1717';
-import { Battle } from './battle.js?v=92aa1717';
-import { t as T, lang, setLang, onLang, applyI18n, fmtUsd, fmtShort, fmtNum, escH } from './i18n.js?v=92aa1717';
-import { AudioController } from './music.js?v=92aa1717';
-import { initChat } from './chat.js?v=92aa1717';
+import { FeedManager, SOURCES, fetchMiniTickers, fetchBinance1s, fetchBinanceAggTrades, fetchBinanceLastAggId, fetchOkxTrades, fetchCoinbaseTrades, OKX_TRADE_PAGES, CB_TRADE_PAGES } from './feeds.js?v=b3fd20a0';
+import { ls as store } from './store.js?v=b3fd20a0';
+import { PRESET, universe, loadUniverse, loadTickers, fetchQuoteVolume, fetchExchangeVolumes, thresholdsFor, search as searchCoins, topByVolume, recents, pushRecent, favorites, toggleFav, primarySource } from './markets.js?v=b3fd20a0';
+import { Battle } from './battle.js?v=b3fd20a0';
+import { t as T, lang, setLang, onLang, applyI18n, fmtUsd, fmtShort, fmtNum, escH } from './i18n.js?v=b3fd20a0';
+import { AudioController } from './music.js?v=b3fd20a0';
+import { initChat } from './chat.js?v=b3fd20a0';
 
 const $ = (id) => document.getElementById(id);
 const pad = (n) => String(n).padStart(2, '0');
@@ -482,7 +482,7 @@ function kickMini() {
   startMiniPoll();
 }
 kickMini();
-document.addEventListener('visibilitychange', () => { if (!document.hidden) kickMini(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { kickMini(); refresh(); } });
 window.addEventListener('pageshow', (e) => { if (e.persisted && !document.hidden) kickMini(); }); // 从往返缓存恢复时 visibilitychange 不一定会再触发
 
 // ---------- 标签页标题：实时价格（切到别的标签页也能看行情）----------
@@ -752,7 +752,7 @@ function refresh() {
   else if (s < -0.08) { st.textContent = T('stRed'); st.className = 'state red'; }
   else { st.textContent = T('stTie'); st.className = 'state'; }
 }
-setInterval(refresh, 400);
+setInterval(() => { if (!document.hidden) refresh(); }, 400);
 
 // ---------- 战争配乐 / 音效（默认开启；浏览器禁止无点击自动播放，首次点击/触摸/按键即解锁） ----------
 const audio = new AudioController();
@@ -797,16 +797,20 @@ if (AP.music || AP.sfx) audio.tryAutoStart().then(updateMusicInd);
 $('introGo').onclick = (e) => { e.stopPropagation(); onGesture(); closeIntro(); };
 intro.addEventListener('click', () => { if (intro.classList.contains('ready')) { onGesture(); closeIntro(); } });
 document.addEventListener('keydown', (e) => { if (intro.isConnected && !intro.classList.contains('done') && intro.classList.contains('ready') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onGesture(); closeIntro(); } }); // 开场移除后不再吞掉 Enter/空格，按钮才能用键盘激活
-function setAudioPop(open) {
+let audioTrigger = null;
+function setAudioPop(open, trigger = audioBtn) {
   if (open && !sPop.hidden) closeSearch();
-  pop.hidden = !open; audioBtn.setAttribute('aria-expanded', String(open)); mInd.setAttribute('aria-expanded', String(open));
+  const fromInd = open && trigger === mInd && getComputedStyle(mInd).position === 'fixed';
+  pop.classList.toggle('from-ind', fromInd);
+  pop.hidden = !open; audioTrigger = open ? trigger : null;
+  audioBtn.setAttribute('aria-expanded', String(open)); mInd.setAttribute('aria-expanded', String(open));
 }
-mInd.onclick = (e) => { e.stopPropagation(); if (audio.locked) onGesture(); else setAudioPop(pop.hidden); };
-audioBtn.onclick = (e) => { e.stopPropagation(); setAudioPop(pop.hidden); };
-document.addEventListener('click', (e) => { if (!pop.hidden && !e.target.closest('.audio-wrap')) setAudioPop(false); });
+mInd.onclick = (e) => { e.stopPropagation(); if (audio.locked) onGesture(); else setAudioPop(pop.hidden || audioTrigger !== mInd, mInd); };
+audioBtn.onclick = (e) => { e.stopPropagation(); setAudioPop(pop.hidden || audioTrigger !== audioBtn, audioBtn); };
+document.addEventListener('click', (e) => { if (!pop.hidden && !e.target.closest('.audio-wrap') && !e.target.closest('#musicInd')) setAudioPop(false); });
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && !pop.hidden) {
-    e.preventDefault(); const inside = pop.contains(document.activeElement); setAudioPop(false); if (inside) audioBtn.focus();
+    e.preventDefault(); const ret = audioTrigger || audioBtn, inside = pop.contains(document.activeElement); setAudioPop(false); if (inside) ret.focus();
   } else if (e.key === 'Escape' && !sPop.hidden) {
     e.preventDefault(); closeSearch(true);
   }

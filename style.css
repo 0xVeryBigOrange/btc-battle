@@ -282,6 +282,7 @@ canvas.depth{height:120px}
   .coin-tabs button{flex:1;justify-content:center}
   .music-ind{position:fixed;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:70;padding:9px 13px;font-size:12.5px;background-color:rgba(10,14,28,.92);box-shadow:0 8px 24px rgba(0,0,0,.5)}
   .music-ind.locked{background:#fbbf24}
+  .audio-pop.from-ind{position:fixed;right:12px;bottom:calc(54px + env(safe-area-inset-bottom));top:auto;z-index:75;max-width:calc(100vw - 24px)}
 }
 @media (max-width:1000px){
   .layout{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"price price" "battle battle" "taker book" "trades trades"}
