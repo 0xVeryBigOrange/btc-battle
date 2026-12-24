@@ -268,6 +268,7 @@ canvas.depth{height:120px}
 .sw-row i::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#cbd5e1;transition:transform .2s}
 .sw-row input:checked+i{background:linear-gradient(90deg,#2563eb,#ef4444)}
 .sw-row input:checked+i::after{transform:translateX(18px);background:#fff}
+.sw-row input:focus-visible+i{outline:2px solid rgba(147,197,253,.85);outline-offset:2px} /* 开关的原生复选框被隐藏，键盘 Tab 聚焦时在滑块上显示焦点圈 */
 .vol-row input{flex:1;accent-color:#fbbf24}
 .ap-note{font-size:11px;color:var(--mut);line-height:1.6;margin-top:6px}
 /* 顶栏放不下时（由 JS 按实际宽度判断，适配中英文）：币种切换换到第二行；再放不下则作者徽章移到标题下方 */
@@ -344,6 +345,7 @@ html[lang=en] .wm-cn{letter-spacing:.04em;font-size:15px}
 @keyframes spIn{from{opacity:0}to{opacity:1}}
 .search-pop[hidden]{display:none}
 .sp-head{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line);color:var(--mut)}
+.sp-head:focus-within{box-shadow:inset 0 -2px 0 rgba(147,197,253,.7)} /* 搜索输入框去掉了自身 outline，聚焦时在整行底部显示高亮 */
 .sp-head input{flex:1;min-width:0;background:none;border:0;outline:0;color:var(--txt);font:600 16px var(--sans)}
 .sp-head input::placeholder{color:var(--mut);font-weight:500;font-size:13.5px}
 .sp-head input::-webkit-search-cancel-button{display:none}
