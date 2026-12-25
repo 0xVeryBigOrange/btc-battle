@@ -1,5 +1,5 @@
-import { fetchJson, binFetch, binRestHosts } from './net.js?v=d491cbe8';
-import { ls as store } from './store.js?v=d491cbe8';
+import { fetchJson, binFetch, binRestHosts } from './net.js?v=9c20aa81';
+import { ls as store } from './store.js?v=9c20aa81';
 // 币种宇宙：Binance（USDT 现货）为主，OKX（USDT 现货）、Coinbase（USD）补充；本地缓存 + 24h 行情排序
 const UKEY = 'cw_univ_v2', UTTL = 12 * 3600e3;
 
@@ -29,15 +29,21 @@ export const universe = new Map(); // id → market
 let univPromise = null;
 export function loadUniverse(force = false) {
   if (univPromise && !force) return univPromise;
-  univPromise = (async () => {
+  const p = univPromise = (async () => {
     try { store.removeItem('cw_univ_v1'); } catch {} // 旧版缓存（含股票代币）
     try {
       const c = JSON.parse(store.getItem(UKEY) || 'null');
-      if (!force && c && Date.now() - c.t < UTTL && c.d && c.d.length > 50) { ingest(c.d); refreshUniverse(); return universe; }
+      const age = c ? Date.now() - c.t : Infinity;
+      if (!force && c && age < UTTL && c.d && c.d.length > 50) {
+        ingest(c.d);
+        if (age > UTTL / 2) refreshUniverse().catch(() => {});
+        return universe;
+      }
     } catch {}
-    await refreshUniverse(); return universe;
+    try { await refreshUniverse(); return universe; }
+    catch (e) { if (univPromise === p) univPromise = null; throw e; }
   })();
-  return univPromise;
+  return p;
 }
 async function refreshUniverse() {
   const [b, o, cb] = await Promise.allSettled([
@@ -118,9 +124,9 @@ export function loadTickers(force = false) {
 export async function fetchQuoteVolume(m) {
   try {
     const src = primarySource(m);
-    if (src === 'binance') { const t = await binJson(`/api/v3/ticker/24hr?symbol=${m.binance}&type=MINI`, 6000, 2); return { qv: +t.quoteVolume, last: +t.lastPrice, hi: +t.highPrice, lo: +t.lowPrice }; }
-    if (src === 'okx') { const j = await fetchJson(`https://www.okx.com/api/v5/market/ticker?instId=${m.okx}`, 6000); const t = j.data[0]; return { qv: +t.volCcy24h, last: +t.last, hi: +t.high24h, lo: +t.low24h }; }
-    const t = await fetchJson(`https://api.exchange.coinbase.com/products/${m.coinbase}/stats`, 6000);
+    if (src === 'binance') { const t = await binJson(`/api/v3/ticker/24hr?symbol=${encodeURIComponent(m.binance)}&type=MINI`, 6000, 2); return { qv: +t.quoteVolume, last: +t.lastPrice, hi: +t.highPrice, lo: +t.lowPrice }; }
+    if (src === 'okx') { const j = await fetchJson(`https://www.okx.com/api/v5/market/ticker?instId=${encodeURIComponent(m.okx)}`, 6000); const t = j.data[0]; return { qv: +t.volCcy24h, last: +t.last, hi: +t.high24h, lo: +t.low24h }; }
+    const t = await fetchJson(`https://api.exchange.coinbase.com/products/${encodeURIComponent(m.coinbase)}/stats`, 6000);
     return { qv: +t.volume * +t.last, last: +t.last, hi: +t.high, lo: +t.low };
   } catch { return null; }
 }
@@ -133,9 +139,9 @@ export async function fetchExchangeVolumes(m) {
   const one = async (src) => {
     if (!m[src]) return null;
     try {
-      if (src === 'binance') { const t = await binJson(`/api/v3/ticker/24hr?symbol=${m.binance}&type=MINI`, 6000, 2); return +t.quoteVolume; }
-      if (src === 'okx') { const j = await fetchJson(`https://www.okx.com/api/v5/market/ticker?instId=${m.okx}`, 6000); return +j.data[0].volCcy24h; }
-      const t = await fetchJson(`https://api.exchange.coinbase.com/products/${m.coinbase}/stats`, 6000);
+      if (src === 'binance') { const t = await binJson(`/api/v3/ticker/24hr?symbol=${encodeURIComponent(m.binance)}&type=MINI`, 6000, 2); return +t.quoteVolume; }
+      if (src === 'okx') { const j = await fetchJson(`https://www.okx.com/api/v5/market/ticker?instId=${encodeURIComponent(m.okx)}`, 6000); return +j.data[0].volCcy24h; }
+      const t = await fetchJson(`https://api.exchange.coinbase.com/products/${encodeURIComponent(m.coinbase)}/stats`, 6000);
       return (+t.volume || 0) * (+t.last || 0);
     } catch { return null; }
   };
