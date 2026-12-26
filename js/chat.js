@@ -1,12 +1,12 @@
 // 匿名喊单评论区 + 弹幕：Supabase REST（读/写）+ Realtime WebSocket（postgres_changes INSERT），不依赖 SDK
-import { ls as store, ss as sessStore } from './store.js?v=9c20aa81';
+import { ls as store, ss as sessStore } from './store.js?v=063a4052';
 // 只使用公开的 publishable key；表开启 RLS，匿名只能读和发，数据库端限流（同 IP 3 秒 1 条 / 每分钟 10 条）
-import { t as T, onLang, lang as _lang } from './i18n.js?v=9c20aa81';
+import { t as T, onLang, lang as _lang } from './i18n.js?v=063a4052';
 
 const SB_URL = 'https://gtdvykkdvpzsnhlqlgun.supabase.co';
 const SB_KEY = 'sb_publishable_i5XDXdgwAMTA0PHFCWTeew_qDAv9-pU';
 const COLS = 'id,created_at,coin,side,nick,body';
-const MAX_LIST = 100, REPLAY = 20, MAX_LEN = 140;
+const MAX_LIST = 100, REPLAY = 20, MAX_LEN = 140, MAX_NICK = 16;
 const $ = (id) => document.getElementById(id);
 const SIDES = new Set(['bull', 'bear', 'neutral']);
 const COIN_RE = /^[A-Za-z0-9\u4e00-\u9fff]{1,20}$/;
@@ -111,9 +111,14 @@ export function initChat({ getCoin, battleHost }) {
     store.setItem('cw_nick_num', nickNum); store.removeItem('cw_nick_def');
   }
   const defNick = () => T('chatNickPre') + '#' + nickNum;
-  nickIn.value = Array.from(clean(store.getItem('cw_nick') || '', true)).slice(0, 16).join('');
+  nickIn.value = Array.from(clean(store.getItem('cw_nick') || '', true)).slice(0, MAX_NICK).join('');
   nickIn.placeholder = defNick();
-  nickIn.addEventListener('change', () => { nickIn.value = Array.from(clean(nickIn.value, true)).slice(0, 16).join(''); store.setItem('cw_nick', nickIn.value); });
+  nickIn.addEventListener('change', () => { nickIn.value = Array.from(clean(nickIn.value, true)).slice(0, MAX_NICK).join(''); store.setItem('cw_nick', nickIn.value); });
+  // maxlength 按 UTF-16 计数（emoji 算 2），这里按字符数截断，与保存 / 发帖时的 16 字一致；输入过程中不去空格
+  const clipNick = (e) => {
+    if (!(e && e.isComposing) && cpLen(nickIn.value) > MAX_NICK) nickIn.value = Array.from(nickIn.value).slice(0, MAX_NICK).join('');
+  };
+  nickIn.addEventListener('input', clipNick); nickIn.addEventListener('compositionend', () => clipNick());
 
   function flash(text, bad = true) {
     msg.textContent = text; msg.className = 'chat-msg show' + (bad ? ' bad' : '');
@@ -261,7 +266,7 @@ export function initChat({ getCoin, battleHost }) {
     body = Array.from(body).slice(0, MAX_LEN).join('');
     if (Date.now() < cooldown) { flash(T('chatRate')); return; }
     cooldown = Date.now() + 3000;
-    const nick = Array.from(clean(nickIn.value, true) || defNick()).slice(0, 16).join('');
+    const nick = Array.from(clean(nickIn.value, true) || defNick()).slice(0, MAX_NICK).join('');
     let coin = String(getCoin() || 'BTC').toUpperCase().slice(0, 20); if (!COIN_RE.test(coin)) coin = 'BTC';
     setBusy(true);
     try {
