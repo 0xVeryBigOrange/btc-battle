@@ -1,6 +1,6 @@
 // 行情数据层：Binance / OKX / Coinbase 公共 WebSocket（无需 API Key），自动故障切换
 // 输出统一事件：trade / ticker / book / status
-import { fetchJson, binFetch, binCanSpend, binBlockedFor, binMainBlocked, binMarkMain, binRestHosts } from './net.js?v=063a4052';
+import { fetchJson, binFetch, binCanSpend, binBlockedFor, binMainBlocked, binMarkMain, binRestHosts } from './net.js?v=1cfca448';
 
 
 export const SOURCES = {
@@ -45,6 +45,9 @@ function connectBinance(h, hostIdx, m) {
   const host = BINANCE_HOSTS[hostIdx];
   const book = new OrderBook();
   let closed = false, ws, buffer = [], lastU = null, syncing = false, resyncTimer, lastSnap = 0;
+  // 深度快照的 REST 域名：WebSocket 走主域名但 REST 主域名被拦（451/403/网络错误）时改用 vision，成功后记住，之后的定时刷新直接用它
+  let snapRest = host.rest;
+  let wsMsg = false; // 这条 WebSocket 是否收到过消息（见 snapshot 末尾）
   const url = `${host.ws}/stream?streams=${S}@aggTrade/${S}@depth@100ms/${S}@miniTicker`;
   ws = new WebSocket(url);
 
@@ -55,7 +58,13 @@ function connectBinance(h, hostIdx, m) {
       // 5000 档（权重 250）覆盖更深；额度紧张时降到 1000 档（权重 50），再不够就稍后重试
       const lim = binCanSpend(250) ? 5000 : binCanSpend(50) ? 1000 : 0;
       if (!lim) { syncing = false; setTimeout(snapshot, Math.max(5000, binBlockedFor())); return; }
-      const d = await binFetch(`${host.rest}/api/v3/depth?symbol=${m.binance}&limit=${lim}`, lim === 5000 ? 250 : 50);
+      let d, snapErr;
+      const rests = [snapRest, host.rest, ...binRestHosts()].filter((v, i, a) => a.indexOf(v) === i);
+      for (const rest of rests) {
+        try { d = await binFetch(`${rest}/api/v3/depth?symbol=${m.binance}&limit=${lim}`, lim === 5000 ? 250 : 50); snapRest = rest; break; }
+        catch (e) { snapErr = e; if (e.rate || closed) break; } // 限流 / 本地额度不足时不换域名重试
+      }
+      if (!d) throw snapErr;
       if (closed) return;
       book.clear();
       for (const [p, q] of d.bids) book.set('bid', +p, +q);
@@ -66,7 +75,9 @@ function connectBinance(h, hostIdx, m) {
       // 快照比缓冲的增量还旧（中间缺包）→ 重新拉快照，否则盘口会一直停在旧状态直到下次定时刷新
       if (lastU == null) { syncing = false; setTimeout(snapshot, 500); return; }
       book.ready = true; lastSnap = Date.now();
-      h.onBook(book);
+      // 只有这条 WebSocket 确实收到过推送，REST 快照才算“在线”：连接被拦截时可能一直停在“已连接”却没有任何推送，
+      // 若此时用（已能从 vision 拿到的）快照标记在线，就不会再切换备用线路 / 交易所，价格也会一直不更新
+      if (ws.readyState === 1 && wsMsg) h.onBook(book);
     } catch (e) {
       h.onLog && h.onLog('Binance 深度快照失败: ' + e.message);
       setTimeout(() => { syncing = false; snapshot(); }, Math.max(3000, binBlockedFor()));
@@ -88,6 +99,7 @@ function connectBinance(h, hostIdx, m) {
 
   ws.onopen = () => { h.onOpen(); snapshot(); };
   ws.onmessage = (e) => {
+    wsMsg = true;
     let m; try { m = JSON.parse(e.data); } catch { return; }
     const s = m && m.stream, d = m && m.data;
     if (!d || typeof s !== 'string') return;
@@ -341,7 +353,10 @@ export async function fetchBinance1s(m, hostIdx = 0, limit = 300) {
 // 返回按 id 升序、id 在 (afterId, beforeId) 之间的成交 [{ id, p, q, T, m }]
 // onPage(已拿到的部分)：每翻完一页、还要继续翻时回调一次，便于先显示已加载的大单
 export async function fetchBinanceAggTrades(m, hostIdx, beforeId, sinceMs, afterId = 0, maxPages = 15, alive = () => true, onPage = null) {
-  const host = BINANCE_HOSTS[hostIdx].rest, S = m.binance;
+  const S = m.binance;
+  // REST 域名：先用当前 WebSocket 线路对应的域名，失败（如主域名被地区限制 451）再换另一个 Binance REST 域名
+  const hosts = [BINANCE_HOSTS[hostIdx]?.rest, ...binRestHosts()].filter((v, i, a) => v && a.indexOf(v) === i);
+  let hi = 0;
   let out = [], from = Math.max(afterId + 1, beforeId - 1000);
   try {
     for (let i = 0; i < maxPages; i++) {
@@ -349,7 +364,11 @@ export async function fetchBinanceAggTrades(m, hostIdx, beforeId, sinceMs, after
       if (lim <= 0) break;
       if (!alive()) return null; // 已切换币种 → 停止翻页，省下请求权重
       if (!binCanSpend(4 + 200)) break; // 每页权重 4；给盘口快照留余量，额度不足就只用已拿到的部分
-      const a = await binFetch(`${host}/api/v3/aggTrades?symbol=${S}&fromId=${from}&limit=${lim}`, 4, 8000);
+      let a;
+      for (;;) {
+        try { a = await binFetch(`${hosts[hi]}/api/v3/aggTrades?symbol=${S}&fromId=${from}&limit=${lim}`, 4, 8000); break; }
+        catch (e) { if (e.rate || hi >= hosts.length - 1) throw e; hi++; }
+      }
       const rows = a.filter(x => x.a < beforeId && x.a > afterId).map(x => ({ id: x.a, p: +x.p, q: +x.q, T: x.T, m: x.m }));
       out = rows.concat(out);
       if (!a.length || from <= afterId + 1 || (sinceMs && a[0].T < sinceMs)) break;
@@ -362,10 +381,14 @@ export async function fetchBinanceAggTrades(m, hostIdx, beforeId, sinceMs, after
 
 // Binance 最新一笔逐笔成交的 id（冷门币连上后一直没成交时，用它作为大单回填的起点）
 export async function fetchBinanceLastAggId(m, hostIdx = 0) {
-  try {
-    const a = await binFetch(`${BINANCE_HOSTS[hostIdx].rest}/api/v3/aggTrades?symbol=${m.binance}&limit=1`, 4, 6000);
-    return a.length && Number.isSafeInteger(a[0].a) ? a[0].a : null;
-  } catch { return null; }
+  const hosts = [BINANCE_HOSTS[hostIdx]?.rest, ...binRestHosts()].filter((v, i, a) => v && a.indexOf(v) === i);
+  for (const host of hosts) {
+    try {
+      const a = await binFetch(`${host}/api/v3/aggTrades?symbol=${m.binance}&limit=1`, 4, 6000);
+      return a.length && Number.isSafeInteger(a[0].a) ? a[0].a : null;
+    } catch (e) { if (e.rate) return null; }
+  }
+  return null;
 }
 
 // 双币迷你行情（REST 轮询，独立于主连接）：返回 { btc:{last,chg}, eth:{last,chg} }
