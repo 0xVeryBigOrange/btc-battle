@@ -1,10 +1,10 @@
-import { FeedManager, SOURCES, fetchMiniTickers, fetchBinance1s, fetchBinanceAggTrades, fetchBinanceLastAggId, fetchOkxTrades, fetchCoinbaseTrades, OKX_TRADE_PAGES, CB_TRADE_PAGES } from './feeds.js?v=1cfca448';
-import { ls as store } from './store.js?v=1cfca448';
-import { PRESET, universe, loadUniverse, loadTickers, fetchQuoteVolume, fetchExchangeVolumes, thresholdsFor, search as searchCoins, topByVolume, recents, pushRecent, favorites, toggleFav, primarySource } from './markets.js?v=1cfca448';
-import { Battle } from './battle.js?v=1cfca448';
-import { t as T, lang, setLang, onLang, applyI18n, fmtUsd, fmtShort, fmtNum, escH } from './i18n.js?v=1cfca448';
-import { AudioController } from './music.js?v=1cfca448';
-import { initChat } from './chat.js?v=1cfca448';
+import { FeedManager, SOURCES, fetchMiniTickers, fetchBinance1s, fetchBinanceAggTrades, fetchBinanceLastAggId, fetchOkxTrades, fetchCoinbaseTrades, OKX_TRADE_PAGES, CB_TRADE_PAGES } from './feeds.js?v=75fc00d5';
+import { ls as store } from './store.js?v=75fc00d5';
+import { PRESET, universe, loadUniverse, loadTickers, fetchQuoteVolume, fetchExchangeVolumes, thresholdsFor, search as searchCoins, topByVolume, recents, pushRecent, favorites, toggleFav, primarySource } from './markets.js?v=75fc00d5';
+import { Battle } from './battle.js?v=75fc00d5';
+import { t as T, lang, setLang, onLang, applyI18n, fmtUsd, fmtShort, fmtNum, escH } from './i18n.js?v=75fc00d5';
+import { AudioController } from './music.js?v=75fc00d5';
+import { initChat } from './chat.js?v=75fc00d5';
 
 const $ = (id) => document.getElementById(id);
 const pad = (n) => String(n).padStart(2, '0');
@@ -325,7 +325,8 @@ const fm = new FeedManager({
   onBook(b) { S.book = b; },
 });
 const sel = $('sourceSel');
-sel.value = params.get('source') || store.getItem('bb_source') || 'auto';
+// ?source= 不区分大小写（OKX / Coinbase 这样写也能生效），与 ?coin= 的处理一致
+sel.value = (params.get('source') || '').trim().toLowerCase() || store.getItem('bb_source') || 'auto';
 if (!sel.value) sel.value = 'auto';
 // 断网恢复：若当前不在正常接收，立刻从首选交易所重连（不用等退避计时器，也能从备用源切回 Binance）
 window.addEventListener('offline', statusText);
