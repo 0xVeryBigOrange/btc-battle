@@ -350,6 +350,7 @@ html[lang=en] .wm-cn{letter-spacing:.04em;font-size:15px}
 .sp-head input::placeholder{color:var(--mut);font-weight:500;font-size:13.5px}
 .sp-head input::-webkit-search-cancel-button{display:none}
 .sp-close{border:1px solid var(--line2);background:none;color:var(--mut);border-radius:6px;font:600 11px var(--mono);padding:3px 7px;cursor:pointer}
+.sp-close-x{display:none}
 .sp-list{overflow:auto;flex:1;padding:6px;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.15) transparent}
 .sp-sec{font-size:11px;color:var(--mut);padding:8px 10px 4px;letter-spacing:.04em}
 .sp-msg{padding:22px;text-align:center;color:var(--mut);font-size:13px}
@@ -510,4 +511,11 @@ mark.sp-hl{background:none;color:#fde68a}
    高/低/24h 量也会折成两三行，整张卡变高、下面的战场卡被推下去；英文战力标签（如「Red power」）也会超出卡片 */
 @media (min-width:641px) and (max-width:768px){
   .price-card{grid-template-columns:minmax(0,1fr);row-gap:12px}
+}
+
+/* 手机 / 触屏设备没有 Esc 键，搜索弹窗关闭按钮显示「✕」而非「Esc」，桌面端仍保留「Esc」 */
+@media (max-width:640px), (hover:none) and (pointer:coarse){
+  .sp-close{padding:4px 9px;font-size:14px;line-height:1.2}
+  .sp-close-k{display:none}
+  .sp-close-x{display:inline}
 }
