@@ -1,10 +1,10 @@
-import { FeedManager, SOURCES, fetchMiniTickers, fetchBinance1s, fetchBinanceAggTrades, fetchBinanceLastAggId, fetchOkxTrades, fetchCoinbaseTrades, OKX_TRADE_PAGES, CB_TRADE_PAGES } from './feeds.js?v=379ffb26';
-import { ls as store } from './store.js?v=379ffb26';
-import { PRESET, universe, loadUniverse, loadTickers, fetchQuoteVolume, fetchExchangeVolumes, thresholdsFor, search as searchCoins, topByVolume, recents, pushRecent, favorites, toggleFav, primarySource } from './markets.js?v=379ffb26';
-import { Battle } from './battle.js?v=379ffb26';
-import { t as T, lang, setLang, onLang, applyI18n, fmtUsd, fmtShort, fmtNum, escH } from './i18n.js?v=379ffb26';
-import { AudioController } from './music.js?v=379ffb26';
-import { initChat } from './chat.js?v=379ffb26';
+import { FeedManager, SOURCES, fetchMiniTickers, fetchBinance1s, fetchBinanceAggTrades, fetchBinanceLastAggId, fetchOkxTrades, fetchCoinbaseTrades, OKX_TRADE_PAGES, CB_TRADE_PAGES } from './feeds.js?v=daa8a5a3';
+import { ls as store } from './store.js?v=daa8a5a3';
+import { PRESET, universe, loadUniverse, loadTickers, fetchQuoteVolume, fetchExchangeVolumes, thresholdsFor, search as searchCoins, topByVolume, recents, pushRecent, favorites, toggleFav, primarySource } from './markets.js?v=daa8a5a3';
+import { Battle } from './battle.js?v=daa8a5a3';
+import { t as T, lang, setLang, onLang, applyI18n, fmtUsd, fmtShort, fmtNum, escH } from './i18n.js?v=daa8a5a3';
+import { AudioController } from './music.js?v=daa8a5a3';
+import { initChat } from './chat.js?v=daa8a5a3';
 
 const $ = (id) => document.getElementById(id);
 const pad = (n) => String(n).padStart(2, '0');
@@ -75,6 +75,9 @@ function resetStats() {
   S.since = 0; S.liveSec = null; S.bfGen++; S.nEma = 0; idleSeq++;
   $('price').textContent = '--'; $('chg').textContent = '--'; $('chg').className = 'chg';
   ['hi', 'lo', 'vol'].forEach(id => $(id).textContent = '--');
+  // 切换币种 / 数据源：立刻清掉上一个盘口，新盘口到达前不显示别的币的买一、卖一和挂单深度
+  ['bb', 'ba', 'spr', 'bk05pct', 'bk05bid', 'bk05ask', 'bk1pct', 'bk1bid', 'bk1ask'].forEach(id => $(id).textContent = '--');
+  ['bk05b', 'bk05r', 'bk1b', 'bk1r'].forEach(id => $(id).style.width = '');
   S.big = []; S.bigFrom = 0; S.bigLoading = false; S.lastAggId = 0; S.firstAggId = 0; S.lastTs = 0; pend = null; clearTimeout(pendTimer);
   renderTrades();
 }

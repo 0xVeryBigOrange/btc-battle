@@ -1,5 +1,5 @@
 // 中英文切换：?lang=zh|en > localStorage > 浏览器语言（zh* → 中文，其它 → 英文）
-import { ls as store } from './store.js?v=379ffb26';
+import { ls as store } from './store.js?v=daa8a5a3';
 const KEY = 'cw_lang';
 export const escH = (x) => String(x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function detect() {
@@ -19,21 +19,35 @@ export function setLang(l) {
   applyI18n(); subs.forEach(f => f(l));
 }
 
-// 金额：中文 万/亿，英文 K/M/B
+// 金额：中文 万/亿，英文 K/M/B。四舍五入后到下一单位时进位（如 999,600 → $1.00M，而不是 $1000K）
 export function fmtUsd(v) {
   if (lang === 'en') {
+    if (v >= 1e8 && v < 1e9 && +((v / 1e6).toFixed(0)) >= 1000) v = 1e9;
+    else if (v >= 1e5 && v < 1e6 && +((v / 1e3).toFixed(0)) >= 1000) v = 1e6;
+    else if (v >= 0 && v < 1e4 && Math.round(v) >= 1e4) v = 1e4;
     if (v >= 1e9) return '$' + (v / 1e9).toFixed(2) + 'B';
     if (v >= 1e6) return '$' + (v / 1e6).toFixed(v >= 1e8 ? 0 : 2) + 'M';
     if (v >= 1e4) return '$' + (+(v / 1e3).toFixed(v >= 1e5 ? 0 : 1)) + 'K';
     return '$' + Math.round(v).toLocaleString('en-US');
   }
+  if (v >= 1e6 && v < 1e8 && +((v / 1e4).toFixed(0)) >= 10000) v = 1e8;
+  else if (v >= 0 && v < 1e4 && Math.round(v) >= 1e4) v = 1e4;
   if (v >= 1e8) return '$' + (v / 1e8).toFixed(2) + '亿';
   if (v >= 1e4) return '$' + (+(v / 1e4).toFixed(v >= 1e6 ? 0 : 1)) + '万';
   return '$' + Math.round(v).toLocaleString('en-US');
 }
-// 数量（不带 $）：中文 万/亿，英文 K/M/B
+// 数量（不带 $）：中文 万/亿，英文 K/M/B；接近单位边界时同样进位
 export function fmtNum(v) {
-  if (lang === 'en') return v >= 1e12 ? (v / 1e12).toFixed(2) + 'T' : v >= 1e9 ? (v / 1e9).toFixed(2) + 'B' : v >= 1e6 ? (v / 1e6).toFixed(2) + 'M' : v >= 1e3 ? (v / 1e3).toFixed(1) + 'K' : String(+v.toFixed(2));
+  if (lang === 'en') {
+    if (v >= 1e9 && v < 1e12 && +((v / 1e9).toFixed(2)) >= 1000) v = 1e12;
+    else if (v >= 1e6 && v < 1e9 && +((v / 1e6).toFixed(2)) >= 1000) v = 1e9;
+    else if (v >= 1e3 && v < 1e6 && +((v / 1e3).toFixed(1)) >= 1000) v = 1e6;
+    else if (v >= 0 && v < 1e3 && +(v.toFixed(2)) >= 1000) v = 1e3;
+    return v >= 1e12 ? (v / 1e12).toFixed(2) + 'T' : v >= 1e9 ? (v / 1e9).toFixed(2) + 'B' : v >= 1e6 ? (v / 1e6).toFixed(2) + 'M' : v >= 1e3 ? (v / 1e3).toFixed(1) + 'K' : String(+v.toFixed(2));
+  }
+  if (v >= 1e8 && v < 1e12 && +((v / 1e8).toFixed(2)) >= 10000) v = 1e12;
+  else if (v >= 1e4 && v < 1e8 && +((v / 1e4).toFixed(1)) >= 10000) v = 1e8;
+  else if (v >= 0 && v < 1e4 && +(v.toFixed(2)) >= 10000) v = 1e4;
   return v >= 1e12 ? (v / 1e12).toFixed(2) + '万亿' : v >= 1e8 ? (v / 1e8).toFixed(2) + '亿' : v >= 1e4 ? (v / 1e4).toFixed(1) + '万' : String(+v.toFixed(2));
 }
 // 门槛筹码（不带 $）

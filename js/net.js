@@ -1,15 +1,16 @@
-import { ls as store } from './store.js?v=379ffb26';
+import { ls as store } from './store.js?v=daa8a5a3';
 // 网络请求 + Binance REST 限流保护
 // Binance 按 IP 计权重（6000/分钟），超限返回 429，屡次超限会 418 封 IP。浏览器读不到 x-mbx-used-weight 响应头，
 // 所以这里在本地按官方权重估算：每分钟最多用 2400（给同一 IP 的其它标签页留余量），收到 429/418 后整体暂停。
-export function fetchJson(url, ms = 8000) {
+export async function fetchJson(url, ms = 8000) {
   const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
   const t = setTimeout(() => ctl && ctl.abort(), ms);
-  return fetch(url, ctl ? { signal: ctl.signal } : {}).then(r => {
-    clearTimeout(t);
+  // 超时覆盖整个请求（含读取响应体）：返回响应头后传输卡住时也能中止并重试，与评论区请求一致
+  try {
+    const r = await fetch(url, ctl ? { signal: ctl.signal } : {});
     if (!r.ok) { const e = new Error('HTTP ' + r.status); e.status = r.status; throw e; }
-    return r.json();
-  }, (e) => { clearTimeout(t); throw e; });
+    return await r.json();
+  } finally { clearTimeout(t); }
 }
 
 // 受限地区（美国等）api.binance.com / stream.binance.com 会返回 451（浏览器里表现为 CORS 失败），只有 binance.vision 能用。
