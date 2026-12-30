@@ -1,6 +1,6 @@
 // 行情数据层：Binance / OKX / Coinbase 公共 WebSocket（无需 API Key），自动故障切换
 // 输出统一事件：trade / ticker / book / status
-import { fetchJson, binFetch, binCanSpend, binBlockedFor, binMainBlocked, binMarkMain, binRestHosts } from './net.js?v=daa8a5a3';
+import { fetchJson, binFetch, binCanSpend, binBlockedFor, binMainBlocked, binMarkMain, binRestHosts } from './net.js?v=6edb2665';
 
 
 export const SOURCES = {
@@ -406,11 +406,11 @@ export async function fetchMiniTickers() {
       throw new Error('binance');
     },
     async () => {
+      // OKX 备用小行情：BTC、ETH 并行请求，缩短等待时间；请求次数不变
+      const cs = ['btc', 'eth'];
+      const js = await Promise.all(cs.map(c => fetchJson(`https://www.okx.com/api/v5/market/ticker?instId=${c.toUpperCase()}-USDT`, 5000)));
       const o = {};
-      for (const c of ['btc', 'eth']) {
-        const j = await fetchJson(`https://www.okx.com/api/v5/market/ticker?instId=${c.toUpperCase()}-USDT`, 5000);
-        const t = j.data[0]; o[c] = { last: +t.last, chg: (+t.last / +t.open24h - 1) * 100 };
-      }
+      cs.forEach((c, i) => { const t = js[i].data[0]; o[c] = { last: +t.last, chg: (+t.last / +t.open24h - 1) * 100 }; });
       return o;
     },
   ];

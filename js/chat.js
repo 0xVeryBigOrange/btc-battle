@@ -1,7 +1,7 @@
 // 匿名喊单评论区 + 弹幕：Supabase REST（读/写）+ Realtime WebSocket（postgres_changes INSERT），不依赖 SDK
-import { ls as store, ss as sessStore } from './store.js?v=daa8a5a3';
+import { ls as store, ss as sessStore } from './store.js?v=6edb2665';
 // 只使用公开的 publishable key；表开启 RLS，匿名只能读和发，数据库端限流（同 IP 3 秒 1 条 / 每分钟 10 条）
-import { t as T, onLang, lang as _lang } from './i18n.js?v=daa8a5a3';
+import { t as T, onLang, lang as _lang } from './i18n.js?v=6edb2665';
 
 const SB_URL = 'https://gtdvykkdvpzsnhlqlgun.supabase.co';
 const SB_KEY = 'sb_publishable_i5XDXdgwAMTA0PHFCWTeew_qDAv9-pU';
@@ -190,8 +190,9 @@ export function initChat({ getCoin, battleHost }) {
   async function load() {
     try {
       const since = Number.isSafeInteger(lastId) && lastId > 0 ? lastId : 0; // 只有整数进 URL 过滤条件
-      const q = since ? `comments?select=${COLS}&id=gt.${since}&order=id.asc&limit=${MAX_LIST}` : `comments?select=${COLS}&order=id.desc&limit=${MAX_LIST}`;
-      let rows = await rest(q); if (!Array.isArray(rows)) rows = []; if (!since) rows.reverse();
+      // 断线期间错过超过 100 条时也取最新的 100 条（页面最多保留 100 条），按时间正序显示
+      const q = since ? `comments?select=${COLS}&id=gt.${since}&order=id.desc&limit=${MAX_LIST}` : `comments?select=${COLS}&order=id.desc&limit=${MAX_LIST}`;
+      let rows = await rest(q); if (!Array.isArray(rows)) rows = []; rows.reverse();
       const first = !items.size && !since;
       if (first) list.setAttribute('aria-busy', 'true'); // 首屏一次性载入的历史留言不让读屏逐条播报
       add(rows, { danmaku: !first, fromRest: true });
@@ -268,12 +269,15 @@ export function initChat({ getCoin, battleHost }) {
     cooldown = Date.now() + 3000;
     const nick = Array.from(clean(nickIn.value, true) || defNick()).slice(0, MAX_NICK).join('');
     let coin = String(getCoin() || 'BTC').toUpperCase().slice(0, 20); if (!COIN_RE.test(coin)) coin = 'BTC';
+    const sentValue = input.value;
     setBusy(true);
     try {
       const r = await rest('comments?select=' + COLS, { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ coin, side, nick, body }) });
       const c = r && r[0];
       if (c) { mine.add(c.id); sessStore.setItem('cw_mine', JSON.stringify([...mine].slice(-50))); add([c], { fromRest: true }); list.scrollTop = list.scrollHeight; }
-      input.value = ''; updCnt();
+      // 等待发送期间用户开始写下一条 → 保留新草稿
+      if (input.value === sentValue) input.value = '';
+      updCnt();
     } catch (e) {
       const m = String(e.message || '');
       flash(m.includes('rate_limited_global') ? T('chatRateG') : m.includes('rate_limited') ? T('chatRate') : T('chatErr'));

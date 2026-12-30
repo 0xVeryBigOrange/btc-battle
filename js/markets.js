@@ -1,5 +1,5 @@
-import { fetchJson, binFetch, binRestHosts } from './net.js?v=daa8a5a3';
-import { ls as store } from './store.js?v=daa8a5a3';
+import { fetchJson, binFetch, binRestHosts } from './net.js?v=6edb2665';
+import { ls as store } from './store.js?v=6edb2665';
 // 币种宇宙：Binance（USDT 现货）为主，OKX（USDT 现货）、Coinbase（USD）补充；本地缓存 + 24h 行情排序
 const UKEY = 'cw_univ_v2', UTTL = 12 * 3600e3;
 
@@ -20,7 +20,7 @@ const ALIAS = {
   binance: 'bnb', 币安币: 'bnb', ripple: 'xrp', 瑞波: 'xrp', dogecoin: 'doge', 狗狗币: 'doge', 狗币: 'doge', cardano: 'ada', 艾达币: 'ada',
   tron: 'trx', 波场: 'trx', toncoin: 'ton', chainlink: 'link', polkadot: 'dot', 波卡: 'dot', litecoin: 'ltc', 莱特币: 'ltc',
   avalanche: 'avax', shiba: 'shib', 柴犬币: 'shib', pepe: 'pepe', 佩佩: 'pepe', sui: 'sui', aptos: 'apt', arbitrum: 'arb', optimism: 'op',
-  uniswap: 'uni', near: 'near', filecoin: 'fil', 文件币: 'fil', 'ethereum classic': 'etc', 以太经典: 'etc', bitcoincash: 'bch', 比特现金: 'bch',
+  uniswap: 'uni', near: 'near', filecoin: 'fil', 文件币: 'fil', ethereumclassic: 'etc', 以太经典: 'etc', bitcoincash: 'bch', 比特现金: 'bch',
   stellar: 'xlm', 恒星币: 'xlm', cosmos: 'atom', 阿童木: 'atom', worldcoin: 'wld', bonk: 'bonk', dogwifhat: 'wif', trump: 'trump', 川普币: 'trump',
   okb: 'okb', 欧易: 'okb', polygon: 'pol', matic: 'pol', hyperliquid: 'hype', ondo: 'ondo', ethena: 'ena', render: 'render', fetch: 'fet',
 };
