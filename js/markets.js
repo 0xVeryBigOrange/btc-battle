@@ -1,5 +1,5 @@
-import { fetchJson, binFetch, binRestHosts } from './net.js?v=6edb2665';
-import { ls as store } from './store.js?v=6edb2665';
+import { fetchJson, binFetch, binRestHosts } from './net.js?v=15b80eda';
+import { ls as store } from './store.js?v=15b80eda';
 // 币种宇宙：Binance（USDT 现货）为主，OKX（USDT 现货）、Coinbase（USD）补充；本地缓存 + 24h 行情排序
 const UKEY = 'cw_univ_v2', UTTL = 12 * 3600e3;
 
@@ -128,6 +128,15 @@ export async function fetchQuoteVolume(m) {
     if (src === 'okx') { const j = await fetchJson(`https://www.okx.com/api/v5/market/ticker?instId=${encodeURIComponent(m.okx)}`, 6000); const t = j.data[0]; return { qv: +t.volCcy24h, last: +t.last, hi: +t.high24h, lo: +t.low24h }; }
     const t = await fetchJson(`https://api.exchange.coinbase.com/products/${encodeURIComponent(m.coinbase)}/stats`, 6000);
     return { qv: +t.volume * +t.last, last: +t.last, hi: +t.high, lo: +t.low };
+  } catch { return null; }
+}
+
+// Binance 24h 行情快照：仅在冷门币的 WebSocket 尚未推送 miniTicker 时使用
+export async function fetchBinance24h(m) {
+  try {
+    const t = await binJson('/api/v3/ticker/24hr?symbol=' + encodeURIComponent(m.binance) + '&type=MINI', 6000, 2);
+    const o = { last: +t.lastPrice, open24h: +t.openPrice, high24h: +t.highPrice, low24h: +t.lowPrice, vol24h: +t.volume };
+    return [o.last, o.open24h, o.high24h, o.low24h].every(v => isFinite(v) && v > 0) && isFinite(o.vol24h) && o.vol24h >= 0 ? o : null;
   } catch { return null; }
 }
 

@@ -1,10 +1,10 @@
-import { FeedManager, SOURCES, fetchMiniTickers, fetchBinance1s, fetchBinanceAggTrades, fetchBinanceLastAggId, fetchOkxTrades, fetchCoinbaseTrades, OKX_TRADE_PAGES, CB_TRADE_PAGES } from './feeds.js?v=6edb2665';
-import { ls as store } from './store.js?v=6edb2665';
-import { PRESET, universe, loadUniverse, loadTickers, fetchQuoteVolume, fetchExchangeVolumes, thresholdsFor, search as searchCoins, topByVolume, recents, pushRecent, favorites, toggleFav, primarySource } from './markets.js?v=6edb2665';
-import { Battle } from './battle.js?v=6edb2665';
-import { t as T, lang, setLang, onLang, applyI18n, fmtUsd, fmtShort, fmtNum, escH } from './i18n.js?v=6edb2665';
-import { AudioController } from './music.js?v=6edb2665';
-import { initChat } from './chat.js?v=6edb2665';
+import { FeedManager, SOURCES, fetchMiniTickers, fetchBinance1s, fetchBinanceAggTrades, fetchBinanceLastAggId, fetchOkxTrades, fetchCoinbaseTrades, OKX_TRADE_PAGES, CB_TRADE_PAGES } from './feeds.js?v=15b80eda';
+import { ls as store } from './store.js?v=15b80eda';
+import { PRESET, universe, loadUniverse, loadTickers, fetchQuoteVolume, fetchBinance24h, fetchExchangeVolumes, thresholdsFor, search as searchCoins, topByVolume, recents, pushRecent, favorites, toggleFav, primarySource } from './markets.js?v=15b80eda';
+import { Battle } from './battle.js?v=15b80eda';
+import { t as T, lang, setLang, onLang, applyI18n, fmtUsd, fmtShort, fmtNum, escH } from './i18n.js?v=15b80eda';
+import { AudioController } from './music.js?v=15b80eda';
+import { initChat } from './chat.js?v=15b80eda';
 
 const $ = (id) => document.getElementById(id);
 const pad = (n) => String(n).padStart(2, '0');
@@ -309,6 +309,23 @@ function statusText() {
   // 走官方公开镜像时，悬停说明为什么标签是 Binance (vision)
   statusEl.title = (src === 'binance' && / \(vision\)$/.test(label)) ? T('visionTip') : txt;
 }
+// 冷门币的 Binance miniTicker 只在成交时推送：连上后还没收到 24h 行情，就从同一交易所 REST 补一次
+let ticker24Seq = 0, ticker24Timer = 0;
+function cancelTicker24() { clearTimeout(ticker24Timer); ticker24Seq++; }
+function scheduleTicker24(src) {
+  cancelTicker24();
+  if (src !== 'binance' || S.open24h || !M.binance) return;
+  const seq = ticker24Seq, m = M, gen = S.bfGen;
+  const current = () => seq === ticker24Seq && m === M && gen === S.bfGen && S.src === src;
+  ticker24Timer = setTimeout(async () => {
+    if (!current() || S.open24h) return;
+    const t = await fetchBinance24h(m);
+    if (!t || !current() || S.open24h) return; // 实时推送已经到达 → 不覆盖
+    S.open24h = t.open24h; S.hi = t.high24h; S.lo = t.low24h; S.vol = t.vol24h;
+    if (!S.last) S.last = t.last;
+    updateTitle(); updateMeta();
+  }, 1500);
+}
 const fm = new FeedManager({
   onStatus(state, label, src) {
     statusEl.className = 'status ' + state;
@@ -322,6 +339,8 @@ const fm = new FeedManager({
     if (state === 'live') idleTimer = setTimeout(kickIdle, 2500, idleSeq, src);
     $('pair').textContent = `${M.base}/${SOURCES[src].quote} · ${SOURCES[src].name}`;
     if (state === 'live') scheduleLiqCheck();
+    if (state === 'open') scheduleTicker24(src);
+    else if (state === 'connecting' || state === 'error') cancelTicker24();
   },
   onTrade,
   onTicker(t) { S.open24h = t.open24h; S.hi = t.high24h; S.lo = t.low24h; S.vol = t.vol24h; if (!S.last) S.last = t.last; updateTitle(); },
@@ -407,10 +426,12 @@ function renderChips() {
   const th = cfg().th;
   $('legend').textContent = T('legend', wan(th.shell), wan(th.heavy), wan(th.whale));
 }
-const tabKey = (id) => PRESET[id] ? id : 'cur';
+// 只认自身属性：?coin=constructor 这类值不能命中 Object.prototype 上的同名属性
+const isPreset = (id) => Object.prototype.hasOwnProperty.call(PRESET, id);
+const tabKey = (id) => isPreset(id) ? id : 'cur';
 let switchGen = 0, pendingSearch = null;
 async function resolveMarket(id) {
-  if (PRESET[id]) return PRESET[id];
+  if (isPreset(id)) return PRESET[id];
   if (!/^[\p{L}\p{N}]{1,20}$/u.test(id)) return null; // 允许中文代码（Binance 有“币安人生”“牛来”）
   try { await loadUniverse(); } catch {}
   return universe.get(id) || null;
@@ -429,7 +450,7 @@ async function setCoin(id, { push = true, first = false } = {}) {
   }
   // 门槛只看主数据源（Binance 优先）的 24h 成交额：无论从搜索还是直接打开链接进入，门槛都一致
   let qv = m.qvP, vol = null;
-  if (!PRESET[id] && !(qv > 0)) { vol = await fetchQuoteVolume(m); if (g !== switchGen) return; qv = vol ? vol.qv : 0; m.qvP = qv; if (!m.qv) m.qv = qv; }
+  if (!isPreset(id) && !(qv > 0)) { vol = await fetchQuoteVolume(m); if (g !== switchGen) return; qv = vol ? vol.qv : 0; m.qvP = qv; if (!m.qv) m.qv = qv; }
   coin = id; M = m;
   CF = { dp: Math.min(m.dp ?? 2, 10), qdp: id === 'eth' ? 2 : Math.min(m.qdp ?? 3, 3), ...thresholdsFor(id, qv) };
   store.setItem('cw_coin', id); pushRecent(id);
@@ -461,7 +482,7 @@ document.fonts && document.fonts.ready.then(moveInd);
 const miniPrev = {};
 function setMini(c, last, chg) {
   const k = tabKey(c), el = $('mini-' + k), ch = $('minich-' + k);
-  const dp = c === coin ? CF.dp : (PRESET[c] ? PRESET[c].dp : 2);
+  const dp = c === coin ? CF.dp : (isPreset(c) ? PRESET[c].dp : 2);
   el.textContent = last.toLocaleString('en-US', { minimumFractionDigits: dp, maximumFractionDigits: dp });
   if (miniPrev[k] && last !== miniPrev[k]) { el.className = 'ct-px ' + (last > miniPrev[k] ? 'up' : 'down'); }
   miniPrev[k] = last;
@@ -531,7 +552,7 @@ function updateMeta() {
     const ch = (S.last / S.open24h - 1) * 100, el = $('chg');
     el.textContent = (ch >= 0 ? '+' : '') + ch.toFixed(2) + '%'; el.className = 'chg ' + (ch >= 0 ? 'pos' : 'neg');
   }
-  if (S.hi) { $('hi').textContent = fmtP(S.hi); $('lo').textContent = fmtP(S.lo); $('vol').textContent = (S.vol >= 1e6 ? fmtNum(S.vol) : Math.round(S.vol).toLocaleString()) + ' ' + M.base; }
+  if (S.hi) { $('hi').textContent = fmtP(S.hi); $('lo').textContent = fmtP(S.lo); $('vol').textContent = (S.vol >= 1e6 ? fmtNum(S.vol) : Math.round(S.vol).toLocaleString('en-US')) + ' ' + M.base; }
 }
 setInterval(updateMeta, 1000);
 let lastTps = 0;
@@ -844,7 +865,7 @@ function rowHtml(m, i) {
 function renderSearch() {
   clearTimeout(sTimer); sTimer = null;
   const q = sIn.value.trim();
-  const byId = (id) => universe.get(id) || PRESET[id];
+  const byId = (id) => universe.get(id) || (isPreset(id) ? PRESET[id] : null);
   let html = ''; sItems = [];
   const add = (title, list) => { list = list.filter(m => m && !sItems.includes(m)); if (!list.length) return; if (title) html += `<div class="sp-sec">${title}</div>`; for (const m of list) { html += rowHtml(m, sItems.length); sItems.push(m); } };
   if (!universe.size && q) html = `<div class="sp-msg">${T('sLoading')}</div>`;
