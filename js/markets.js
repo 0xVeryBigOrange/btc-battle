@@ -1,5 +1,5 @@
-import { fetchJson, binFetch, binRestHosts } from './net.js?v=15b80eda';
-import { ls as store } from './store.js?v=15b80eda';
+import { fetchJson, binFetch, binRestHosts } from './net.js?v=012c2dd2';
+import { ls as store } from './store.js?v=012c2dd2';
 // 币种宇宙：Binance（USDT 现货）为主，OKX（USDT 现货）、Coinbase（USD）补充；本地缓存 + 24h 行情排序
 const UKEY = 'cw_univ_v2', UTTL = 12 * 3600e3;
 
@@ -48,18 +48,34 @@ export function loadUniverse(force = false) {
 async function refreshUniverse() {
   const [b, o, cb] = await Promise.allSettled([
     binJson('/api/v3/exchangeInfo?symbolStatus=TRADING&showPermissionSets=false', 12000, 20),
-    fetchJson('https://www.okx.com/api/v5/public/instruments?instType=SPOT', 10000),
+    // OKX 有时 HTTP 200 也返回错误码：按失败处理，不能把缺了 OKX 的列表缓存 12 小时
+    fetchJson('https://www.okx.com/api/v5/public/instruments?instType=SPOT', 10000).then(j => {
+      if (!j || !Array.isArray(j.data) || (j.code != null && String(j.code) !== '0')) throw new Error('okx instruments');
+      return j;
+    }),
     fetchJson('https://api.exchange.coinbase.com/products', 10000),
   ]);
   const rows = new Map(); // base → [base, binSym, okxSym, cbSym, dp, qdp]
   const get = (base) => { let r = rows.get(base); if (!r) rows.set(base, r = [base, '', '', '', -1, -1]); return r; };
+  // 上一次的币种列表：某家交易所临时失败时，沿用它上次的数据
+  let prevCache = null;
+  try { prevCache = JSON.parse(store.getItem(UKEY) || 'null'); } catch {}
+  const prev = prevCache && Array.isArray(prevCache.d) && prevCache.d.length ? prevCache.d.filter(r => Array.isArray(r) && typeof r[0] === 'string')
+    : [...universe.values()].map(m => [m.base, m.binance || '', m.okx || '', m.coinbase || '', m.dp, m.qdp]);
+  const prevByBase = new Map(prev.map(r => [r[0], r]));
+  const savedStk = prevCache && Array.isArray(prevCache.stk) ? prevCache.stk : null;
+
   // 股票代币：OKX 有分类字段（instCategory 3，如 XAAPL）；Binance 没有，但同一批股票在 Binance 叫 AAPLB、TSLAB……
   // 用 OKX 的股票清单反推，Binance 上“股票代码 + B”的也不进列表
   const stk = new Set();
-  if (o.status === 'fulfilled') for (const i of o.value.data || []) if (String(i.instCategory) === '3' && /^X/.test(i.baseCcy)) stk.add(i.baseCcy.slice(1));
+  if (o.status === 'fulfilled') {
+    for (const i of o.value.data || []) if (String(i.instCategory) === '3' && /^X/.test(i.baseCcy)) stk.add(i.baseCcy.slice(1));
+  } else if (savedStk) for (const x of savedStk) stk.add(x);
   if (b.status === 'fulfilled') for (const s of b.value.symbols) {
     if (s.quoteAsset !== 'USDT' || s.status !== 'TRADING' || s.isSpotTradingAllowed === false) continue;
     if (/B$/.test(s.baseAsset) && stk.has(s.baseAsset.slice(0, -1))) continue;
+    // 旧缓存没保存股票清单：OKX 失败时，暂不加入上次列表里没有的 B 结尾币种（可能是已排除的股票代币），下次成功刷新再补上
+    if (o.status !== 'fulfilled' && !savedStk && prev.length && /B$/.test(s.baseAsset) && !prevByBase.has(s.baseAsset)) continue;
     const r = get(s.baseAsset), pf = s.filters.find(f => f.filterType === 'PRICE_FILTER'), lf = s.filters.find(f => f.filterType === 'LOT_SIZE');
     r[1] = s.symbol; r[4] = pf ? dec(pf.tickSize) : 4; r[5] = lf ? dec(lf.stepSize) : 4;
   }
@@ -72,12 +88,31 @@ async function refreshUniverse() {
     if (p.quote_currency !== 'USD' || p.status !== 'online' || p.trading_disabled) continue;
     const r = get(p.base_currency); r[3] = p.id; if (r[4] < 0) { r[4] = dec(p.quote_increment); r[5] = dec(p.base_increment); }
   }
+  const partial = [b, o, cb].some(x => x.status !== 'fulfilled');
+  // 单家交易所临时失败不能清掉它已有的交易对：保留该交易所上次的数据；成功刷新的交易所仍以最新数据为准（可移除已下架的交易对）
+  // 三家全部失败，或本次拿到的列表过少：保留原来的失败/重试行为
+  if (partial && prev.length && rows.size >= 50) {
+    const results = [b, o, cb];
+    for (const old of prev) {
+      const keep = results.map((x, i) => x.status !== 'fulfilled' && old[i + 1]);
+      if (!keep.some(Boolean)) continue;
+      const r = get(old[0]);
+      keep.forEach((v, i) => { if (v) r[i + 1] = old[i + 1]; });
+      // 精度取优先级最高的交易所：Binance → OKX → Coinbase
+      const pi = [0, 1, 2].find(i => r[i + 1]);
+      if (pi != null && keep[pi]) {
+        const oi = [0, 1, 2].find(i => old[i + 1]);
+        if (oi === pi || r[4] < 0) { r[4] = old[4]; r[5] = old[5]; }
+      }
+    }
+  }
   const d = [...rows.values()];
   if (d.length < 50) { if (!universe.size) throw new Error('universe'); return; }
   ingest(d);
   // 有交易所请求失败（临时故障 / 限流）时只缓存 30 分钟，避免半残的列表（比如缺了 Binance）被用上 12 小时
-  const partial = [b, o, cb].some(x => x.status !== 'fulfilled');
-  try { store.setItem(UKEY, JSON.stringify({ t: partial ? Date.now() - UTTL + 30 * 60e3 : Date.now(), d })); } catch {}
+  const saved = { t: partial ? Date.now() - UTTL + 30 * 60e3 : Date.now(), d };
+  if (o.status === 'fulfilled' || savedStk) saved.stk = [...stk];
+  try { store.setItem(UKEY, JSON.stringify(saved)); } catch {}
 }
 function ingest(d) {
   for (const [base, bs, os, cs, dp, qdp] of d) {

@@ -1,10 +1,10 @@
-import { FeedManager, SOURCES, fetchMiniTickers, fetchBinance1s, fetchBinanceAggTrades, fetchBinanceLastAggId, fetchOkxTrades, fetchCoinbaseTrades, OKX_TRADE_PAGES, CB_TRADE_PAGES } from './feeds.js?v=15b80eda';
-import { ls as store } from './store.js?v=15b80eda';
-import { PRESET, universe, loadUniverse, loadTickers, fetchQuoteVolume, fetchBinance24h, fetchExchangeVolumes, thresholdsFor, search as searchCoins, topByVolume, recents, pushRecent, favorites, toggleFav, primarySource } from './markets.js?v=15b80eda';
-import { Battle } from './battle.js?v=15b80eda';
-import { t as T, lang, setLang, onLang, applyI18n, fmtUsd, fmtShort, fmtNum, escH } from './i18n.js?v=15b80eda';
-import { AudioController } from './music.js?v=15b80eda';
-import { initChat } from './chat.js?v=15b80eda';
+import { FeedManager, SOURCES, fetchMiniTickers, fetchBinance1s, fetchBinanceAggTrades, fetchBinanceLastAggId, fetchOkxTrades, fetchCoinbaseTrades, OKX_TRADE_PAGES, CB_TRADE_PAGES } from './feeds.js?v=012c2dd2';
+import { ls as store } from './store.js?v=012c2dd2';
+import { PRESET, universe, loadUniverse, loadTickers, fetchQuoteVolume, fetchBinance24h, fetchExchangeVolumes, thresholdsFor, search as searchCoins, topByVolume, recents, pushRecent, favorites, toggleFav, primarySource } from './markets.js?v=012c2dd2';
+import { Battle } from './battle.js?v=012c2dd2';
+import { t as T, lang, setLang, onLang, applyI18n, fmtUsd, fmtShort, fmtNum, escH } from './i18n.js?v=012c2dd2';
+import { AudioController } from './music.js?v=012c2dd2';
+import { initChat } from './chat.js?v=012c2dd2';
 
 const $ = (id) => document.getElementById(id);
 const pad = (n) => String(n).padStart(2, '0');
@@ -834,6 +834,8 @@ mInd.onclick = (e) => { e.stopPropagation(); if (audio.locked) onGesture(); else
 audioBtn.onclick = (e) => { e.stopPropagation(); setAudioPop(pop.hidden || audioTrigger !== audioBtn, audioBtn); };
 document.addEventListener('click', (e) => { if (!pop.hidden && !e.target.closest('.audio-wrap') && !e.target.closest('#musicInd')) setAudioPop(false); });
 document.addEventListener('keydown', (e) => {
+  // 输入法选字时按 Esc 只取消当前拼音/选字，不关闭搜索或清空焦点
+  if (e.key === 'Escape' && (e.isComposing || e.keyCode === 229)) return;
   if (e.key === 'Escape' && !pop.hidden) {
     e.preventDefault(); const ret = audioTrigger || audioBtn, inside = pop.contains(document.activeElement); setAudioPop(false); if (inside) ret.focus();
   } else if (e.key === 'Escape' && !sPop.hidden) {

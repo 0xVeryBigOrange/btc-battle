@@ -1,6 +1,6 @@
 // 行情数据层：Binance / OKX / Coinbase 公共 WebSocket（无需 API Key），自动故障切换
 // 输出统一事件：trade / ticker / book / status
-import { fetchJson, binFetch, binCanSpend, binBlockedFor, binMainBlocked, binMarkMain, binRestHosts } from './net.js?v=15b80eda';
+import { fetchJson, binFetch, binCanSpend, binBlockedFor, binMainBlocked, binMarkMain, binRestHosts } from './net.js?v=012c2dd2';
 
 
 export const SOURCES = {
@@ -143,8 +143,12 @@ function connectOKX(h, m) {
     for (const [p, q] of asks) book.set('ask', +p, +q);
     book.prune();
   }
+  // 上一次整本盘口还没返回时不重复请求：慢网络下避免叠加下载（每次约几十 KB），也避免旧响应晚到、覆盖较新的盘口
+  let bookBusy = false;
   async function pollBook() {
+    if (closed || bookBusy) return;
     if (document.hidden && book.ready) return; // 后台标签页暂停轮询（看不到盘口，省请求）
+    bookBusy = true;
     try {
       const j = await fetchJson(`https://www.okx.com/api/v5/market/books-full?instId=${I}&sz=5000`);
       if (closed) return;
@@ -155,6 +159,7 @@ function connectOKX(h, m) {
       if (top && +top.ts > +d.ts) applyTop(top); // REST 快照比最近一次 books5 旧 → 前 5 档以 books5 为准
       book.ready = true; h.onBook(book);
     } catch (e) { h.onLog && h.onLog('OKX 深度获取失败: ' + e.message); }
+    finally { bookBusy = false; }
   }
   ws.onopen = () => {
     ws.send(JSON.stringify({ op: 'subscribe', args: [
