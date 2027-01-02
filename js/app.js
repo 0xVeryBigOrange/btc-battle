@@ -1,10 +1,10 @@
-import { FeedManager, SOURCES, fetchMiniTickers, fetchBinance1s, fetchBinanceAggTrades, fetchBinanceLastAggId, fetchOkxTrades, fetchCoinbaseTrades, OKX_TRADE_PAGES, CB_TRADE_PAGES } from './feeds.js?v=012c2dd2';
-import { ls as store } from './store.js?v=012c2dd2';
-import { PRESET, universe, loadUniverse, loadTickers, fetchQuoteVolume, fetchBinance24h, fetchExchangeVolumes, thresholdsFor, search as searchCoins, topByVolume, recents, pushRecent, favorites, toggleFav, primarySource } from './markets.js?v=012c2dd2';
-import { Battle } from './battle.js?v=012c2dd2';
-import { t as T, lang, setLang, onLang, applyI18n, fmtUsd, fmtShort, fmtNum, escH } from './i18n.js?v=012c2dd2';
-import { AudioController } from './music.js?v=012c2dd2';
-import { initChat } from './chat.js?v=012c2dd2';
+import { FeedManager, SOURCES, fetchMiniTickers, fetchBinance1s, fetchBinanceAggTrades, fetchBinanceLastAggId, fetchOkxTrades, fetchCoinbaseTrades, OKX_TRADE_PAGES, CB_TRADE_PAGES } from './feeds.js?v=cedbf7f8';
+import { ls as store } from './store.js?v=cedbf7f8';
+import { PRESET, universe, loadUniverse, loadTickers, fetchQuoteVolume, fetchBinance24h, fetchExchangeVolumes, thresholdsFor, search as searchCoins, topByVolume, recents, pushRecent, favorites, toggleFav, primarySource } from './markets.js?v=cedbf7f8';
+import { Battle } from './battle.js?v=cedbf7f8';
+import { t as T, lang, setLang, onLang, applyI18n, fmtUsd, fmtShort, fmtNum, escH } from './i18n.js?v=cedbf7f8';
+import { AudioController } from './music.js?v=cedbf7f8';
+import { initChat } from './chat.js?v=cedbf7f8';
 
 const $ = (id) => document.getElementById(id);
 const pad = (n) => String(n).padStart(2, '0');
@@ -165,12 +165,20 @@ function addTradeRow(t) {
 const bigMins = () => Math.max(1, Math.round((Date.now() - S.bigFrom) / 60000));
 function tradesNote() { $('tradesNote').textContent = S.bigFrom && !S.bigLoading ? T('bigSince', bigMins()) : ''; }
 // 按当前门槛整表重绘（切换门槛 / 回填完成 / 切换语言时）
+function emptyTradeMsg() {
+  return S.bigLoading ? T('loadingBig') : S.bigFrom ? T('noBig', bigMins(), fmtShort(S.threshold)) : T('waitBig');
+}
+function refreshTradeNote() {
+  const empty = $('trades').querySelector('.empty');
+  if (empty && empty.dataset.msg !== emptyTradeMsg()) renderTrades(); else tradesNote();
+}
 function renderTrades() {
   const ul = $('trades'), rows = S.big.filter(x => x.usd >= S.threshold).slice(0, 60);
   ul.innerHTML = '';
   if (!rows.length) {
-    const msg = S.bigLoading ? T('loadingBig') : S.bigFrom ? T('noBig', bigMins(), fmtShort(S.threshold)) : T('waitBig');
+    const msg = emptyTradeMsg();
     ul.innerHTML = `<li class="empty">${msg}</li>`;
+    ul.firstChild.dataset.msg = msg;
   } else for (const r of rows) ul.appendChild(tradeLi(r, false));
   tradesNote();
 }
@@ -507,7 +515,7 @@ function kickMini() {
   startMiniPoll();
 }
 kickMini();
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { kickMini(); refresh(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { kickMini(); refreshTradeNote(); refresh(); } });
 window.addEventListener('pageshow', (e) => { if (e.persisted && !document.hidden) kickMini(); }); // 从往返缓存恢复时 visibilitychange 不一定会再触发
 
 // ---------- 标签页标题：实时价格（切到别的标签页也能看行情）----------
@@ -558,7 +566,9 @@ setInterval(updateMeta, 1000);
 let lastTps = 0;
 $('tps').textContent = T('tps', 0);
 setInterval(() => { lastTps = S.tradesThisSec; $('tps').textContent = T('tps', lastTps); S.tradesThisSec = 0;
-  if ($('trades').querySelector('.empty')) renderTrades(); else tradesNote(); // 提示里的分钟数随时间更新
+  // 后台标签页不刷新大单列表；前台只在提示文字变化时重绘空列表，切回前台立即补刷
+  if (document.hidden) return;
+  refreshTradeNote();
 }, 1000);
 
 // ---------- 数字补间 ----------

@@ -1,5 +1,5 @@
-import { fetchJson, binFetch, binRestHosts } from './net.js?v=012c2dd2';
-import { ls as store } from './store.js?v=012c2dd2';
+import { fetchJson, binFetch, binRestHosts } from './net.js?v=cedbf7f8';
+import { ls as store } from './store.js?v=cedbf7f8';
 // 币种宇宙：Binance（USDT 现货）为主，OKX（USDT 现货）、Coinbase（USD）补充；本地缓存 + 24h 行情排序
 const UKEY = 'cw_univ_v2', UTTL = 12 * 3600e3;
 
@@ -53,7 +53,10 @@ async function refreshUniverse() {
       if (!j || !Array.isArray(j.data) || (j.code != null && String(j.code) !== '0')) throw new Error('okx instruments');
       return j;
     }),
-    fetchJson('https://api.exchange.coinbase.com/products', 10000),
+    fetchJson('https://api.exchange.coinbase.com/products', 10000).then(j => {
+      if (!Array.isArray(j)) throw new Error('coinbase products');
+      return j;
+    }),
   ]);
   const rows = new Map(); // base → [base, binSym, okxSym, cbSym, dp, qdp]
   const get = (base) => { let r = rows.get(base); if (!r) rows.set(base, r = [base, '', '', '', -1, -1]); return r; };
@@ -115,6 +118,10 @@ async function refreshUniverse() {
   try { store.setItem(UKEY, JSON.stringify(saved)); } catch {}
 }
 function ingest(d) {
+  // 与最新列表同步：已从三家交易所全部下架的币不再留在搜索结果里（失败交易所的币已在上面保留）
+  // 当前正在看的市场对象不受影响，收藏也仍保存在本机
+  const ids = new Set(d.map(r => r[0].toLowerCase()));
+  for (const id of universe.keys()) if (!ids.has(id)) universe.delete(id);
   for (const [base, bs, os, cs, dp, qdp] of d) {
     const id = base.toLowerCase();
     const old = universe.get(id) || {};
@@ -137,14 +144,21 @@ export function loadTickers(force = false) {
       fetchJson('https://www.okx.com/api/v5/market/tickers?instType=SPOT', 10000),
       fetchJson('https://api.exchange.coinbase.com/products/stats', 10000), // 全部交易对 24h 统计（只在 Coinbase 上的币靠它显示价格）
     ]);
-    const cbs = c.status === 'fulfilled' && c.value && typeof c.value === 'object' ? c.value : {};
+    // 某家交易所临时失败时保留它上一次的成交额，避免热门排序和成交额突然变化；15 秒后打开搜索可再试
+    const okB = b.status === 'fulfilled' && Array.isArray(b.value);
+    const okO = o.status === 'fulfilled' && !!o.value && Array.isArray(o.value.data) && (o.value.code == null || String(o.value.code) === '0');
+    const okC = c.status === 'fulfilled' && !!c.value && typeof c.value === 'object' && !Array.isArray(c.value);
+    if (!okB || !okO || !okC) tickAt = Date.now() - 45000;
+    const cbs = okC ? c.value : {};
     const bySym = new Map();
-    if (b.status === 'fulfilled') for (const t of b.value) bySym.set(t.symbol, t);
+    if (okB) for (const t of b.value) bySym.set(t.symbol, t);
     const byInst = new Map();
-    if (o.status === 'fulfilled') for (const t of o.value.data || []) byInst.set(t.instId, t);
+    if (okO) for (const t of o.value.data) byInst.set(t.instId, t);
     for (const m of universe.values()) {
       const bt = m.binance && bySym.get(m.binance), ot = m.okx && byInst.get(m.okx), ct = m.coinbase && cbs[m.coinbase] && cbs[m.coinbase].stats_24hour;
-      m.qvB = bt ? +bt.quoteVolume : 0; m.qvO = ot ? +ot.volCcy24h : 0; m.qvC = ct ? (+ct.volume || 0) * (+ct.last || 0) : 0;
+      m.qvB = okB || !m.binance ? (bt ? +bt.quoteVolume : 0) : (m.qvB || 0);
+      m.qvO = okO || !m.okx ? (ot ? +ot.volCcy24h : 0) : (m.qvO || 0);
+      m.qvC = okC || !m.coinbase ? (ct ? (+ct.volume || 0) * (+ct.last || 0) : 0) : (m.qvC || 0);
       if (bt && +bt.lastPrice) { m.last = +bt.lastPrice; m.chg = +bt.openPrice ? (+bt.lastPrice / +bt.openPrice - 1) * 100 : 0; }
       else if (ot && +ot.last) { m.last = +ot.last; m.chg = +ot.open24h ? (+ot.last / +ot.open24h - 1) * 100 : 0; }
       else if (ct && +ct.last) { m.last = +ct.last; m.chg = +ct.open ? (+ct.last / +ct.open - 1) * 100 : 0; }
